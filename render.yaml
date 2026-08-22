@@ -1,0 +1,62 @@
+# Render Blueprint - see docs/DEPLOYMENT.md for the manual steps this still
+# leaves (Neon Postgres and Cloudflare R2 are both external, unprovisioned
+# here) and for how to fill in every `sync: false` value below.
+#
+# Not applied yet - per the project's own constraint (built and iterated on
+# from a mobile device; Docker builds/pushes need a proper machine), this
+# file is prepared and reviewed but the actual Render deploy is deferred
+# until that's available. Render's Blueprint schema is this file's one
+# external contract that couldn't be verified against a live Render account
+# from this environment - worth a quick re-check against
+# https://render.com/docs/blueprint-spec when actually deploying.
+
+services:
+  - type: web
+    name: trip-meter-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      # Neon Postgres connection string - external, set up at neon.tech first.
+      - key: DATABASE_URL
+        sync: false
+      # This service's own Render Key Value instance, provisioned below.
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: trip-meter-redis
+          property: connectionString
+      - key: TRIPMETER_ENCRYPTION_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JOB_RUNNER_TOKEN
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      # Cloudflare R2 - external, set up at dash.cloudflare.com first.
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY
+        sync: false
+      - key: R2_SECRET_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      # No fuel-price vendor is chosen yet (Phase 16) - leave both blank
+      # until one is; HttpFuelPriceProvider degrades to its cache either way.
+      - key: FUEL_PRICE_PROVIDER_URL
+        value: ""
+      - key: FUEL_PRICE_API_KEY
+        value: ""
+
+  - type: keyvalue
+    name: trip-meter-redis
+    plan: free
+    region: singapore
+    ipAllowList: []
+    maxmemoryPolicy: noeviction

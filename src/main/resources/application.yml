@@ -23,7 +23,9 @@ spring:
       max-request-size: 6MB
 
 server:
-  port: 8080
+  # Render's free-tier web services inject PORT and require the app to
+  # listen on it, not a fixed port - defaults to 8080 for local/dev/test.
+  port: ${PORT:8080}
   shutdown: graceful
 
 management:
