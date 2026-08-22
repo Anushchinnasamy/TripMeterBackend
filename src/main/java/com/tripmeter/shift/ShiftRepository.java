@@ -35,6 +35,12 @@ public interface ShiftRepository extends JpaRepository<Shift, UUID>, JpaSpecific
     List<Object[]> findStartTimesAndVehiclesInRange(
             @Param("riderId") UUID riderId, @Param("from") Instant from, @Param("to") Instant to);
 
+    @Query("SELECT s.startedAt FROM Shift s WHERE s.riderId = :riderId AND s.platformId = :platformId "
+            + "AND s.deletedAt IS NULL AND s.supersededBy IS NULL AND s.startedAt >= :from AND s.startedAt < :to")
+    List<Instant> findStartTimesForPlatformInRange(
+            @Param("riderId") UUID riderId, @Param("platformId") UUID platformId,
+            @Param("from") Instant from, @Param("to") Instant to);
+
     /**
      * Active shifts on the same vehicle whose odometer range intersects
      * [startOdometer, endOdometer). {@code excludeId} is always bound to a

@@ -213,6 +213,16 @@ public class ShiftService implements ShiftQueryService {
         return result;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Set<LocalDate> getShiftDatesForPlatformInRange(UUID riderId, UUID platformId, LocalDate from, LocalDate to) {
+        Instant fromInstant = IndiaTime.startOfDay(from);
+        Instant toInstant = IndiaTime.endOfDay(to);
+        return shiftRepository.findStartTimesForPlatformInRange(riderId, platformId, fromInstant, toInstant).stream()
+                .map(IndiaTime::toDate)
+                .collect(Collectors.toSet());
+    }
+
     private void requireOwnedVehicle(UUID vehicleId, UUID riderId) {
         if (!vehicleQueryService.existsForRider(vehicleId, riderId)) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "Vehicle not found");

@@ -14,6 +14,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -46,7 +48,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
-public class EarningsEngine {
+public class EarningsEngine implements EarningsQueryService {
 
     private final ShiftQueryService shiftQueryService;
     private final MileageQueryService mileageQueryService;
@@ -96,6 +98,33 @@ public class EarningsEngine {
         dailySummaryRepository.save(summary);
 
         return toResponse(summary);
+    }
+
+    @Override
+    @Transactional
+    public RiderPeriodTotals sumNetAndHoursOnDates(
+            UUID riderId, LocalDate rangeFrom, LocalDate rangeTo, Set<LocalDate> qualifyingDates) {
+        // A qualifying date's daily_summary row may not exist yet (nothing has
+        // ever asked for it) or may be stale - recompute it fresh for every
+        // vehicle the rider drove that date before summing, same "recompute on
+        // read" contract as computeDailySummary itself.
+        Map<LocalDate, Set<UUID>> daysWithVehicles =
+                shiftQueryService.getShiftDaysWithVehiclesInRange(riderId, rangeFrom, rangeTo);
+        for (LocalDate date : qualifyingDates) {
+            for (UUID vehicleId : daysWithVehicles.getOrDefault(date, Set.of())) {
+                computeDailySummary(riderId, vehicleId, date);
+            }
+        }
+
+        BigDecimal net = BigDecimal.ZERO;
+        BigDecimal hours = BigDecimal.ZERO;
+        for (DailySummary row : dailySummaryRepository.findByRiderIdAndSummaryDateBetween(riderId, rangeFrom, rangeTo)) {
+            if (qualifyingDates.contains(row.getSummaryDate())) {
+                net = net.add(row.getNet());
+                hours = hours.add(row.getHours());
+            }
+        }
+        return new RiderPeriodTotals(net, hours);
     }
 
     private static DailySummaryResponse toResponse(DailySummary s) {

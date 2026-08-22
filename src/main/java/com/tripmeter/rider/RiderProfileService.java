@@ -9,6 +9,7 @@ import com.tripmeter.rider.dto.RevealResponse;
 import com.tripmeter.rider.dto.RiderProfileResponse;
 import com.tripmeter.rider.dto.UpdateProfileRequest;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class RiderProfileService {
+public class RiderProfileService implements RiderProfileQueryService {
 
     private final RiderRepository riderRepository;
     private final RiderProfileRepository riderProfileRepository;
@@ -87,6 +88,18 @@ public class RiderProfileService {
         sensitiveAccessAuditRepository.save(audit);
 
         return new RevealResponse(field, value);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public String getCity(UUID riderId) {
+        return riderProfileRepository.findById(riderId).map(RiderProfile::getCity).orElse(null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UUID> getRiderIdsInCity(String city) {
+        return riderProfileRepository.findByCity(city).stream().map(RiderProfile::getRiderId).toList();
     }
 
     private Rider findRider(UUID riderId) {

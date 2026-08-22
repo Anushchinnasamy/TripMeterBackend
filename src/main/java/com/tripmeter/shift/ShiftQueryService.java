@@ -26,4 +26,7 @@ public interface ShiftQueryService {
 
     /** Every calendar date in [from, to] on which the rider logged at least one active shift, mapped to which vehicle(s) that day. */
     Map<LocalDate, Set<UUID>> getShiftDaysWithVehiclesInRange(UUID riderId, LocalDate from, LocalDate to);
+
+    /** Calendar dates in [from, to] on which the rider logged at least one active shift for this specific platform. */
+    Set<LocalDate> getShiftDatesForPlatformInRange(UUID riderId, UUID platformId, LocalDate from, LocalDate to);
 }
