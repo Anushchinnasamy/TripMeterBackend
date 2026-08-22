@@ -132,6 +132,30 @@ public class VehicleService implements VehicleQueryService {
         });
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal getCurrentOdometer(UUID vehicleId) {
+        return vehicleRepository.findById(vehicleId)
+                .map(Vehicle::getCurrentOdometer)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Vehicle not found"));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public VehicleType getType(UUID vehicleId) {
+        return vehicleRepository.findById(vehicleId)
+                .map(Vehicle::getType)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Vehicle not found"));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal getBatteryKwh(UUID vehicleId) {
+        return vehicleRepository.findById(vehicleId)
+                .map(Vehicle::getBatteryKwh)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Vehicle not found"));
+    }
+
     private Vehicle findOwned(UUID riderId, UUID vehicleId) {
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Vehicle not found"));
