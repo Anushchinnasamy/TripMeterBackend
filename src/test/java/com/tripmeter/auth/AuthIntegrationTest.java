@@ -20,7 +20,8 @@ import org.springframework.http.ResponseEntity;
  * refresh -> logout, plus rejection cases. Cross-tenant identity spoofing is
  * proven here at the mechanism level (a request body cannot substitute for
  * the JWT's subject); the resource-level version of that guarantee ("rider A
- * reads rider B's vehicle by guessing its id") is added from Phase 4 onward,
+ * reads rider B's data by guessing its id") lives in
+ * {@code RiderProfileIntegrationTest} (Phase 3's emergency contacts) onward,
  * once an endpoint that looks up a rider-owned resource by id exists.
  */
 class AuthIntegrationTest extends AbstractIntegrationTest {
@@ -50,14 +51,13 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         assertThat(unauthenticated.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(unauthenticated.getBody()).contains("UNAUTHORIZED");
 
-        // Authenticated call to the same path -> passes the security filter chain (no
-        // controller exists for /me until Phase 3, so 404 proves auth succeeded and
-        // routing, not auth, is what's missing).
+        // Authenticated call to the same path succeeds and returns this rider's own profile.
         HttpHeaders authHeaders = new HttpHeaders();
         authHeaders.setBearerAuth(accessToken);
-        ResponseEntity<String> authenticated = restTemplate.exchange(
-                "/api/v1/me", HttpMethod.GET, new HttpEntity<>(authHeaders), String.class);
-        assertThat(authenticated.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        ResponseEntity<Map> authenticated = restTemplate.exchange(
+                "/api/v1/me", HttpMethod.GET, new HttpEntity<>(authHeaders), Map.class);
+        assertThat(authenticated.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(authenticated.getBody().get("email")).isEqualTo(email);
 
         // Refresh rotates the token; the old refresh token stops working.
         ResponseEntity<Map> refreshResponse = restTemplate.postForEntity(

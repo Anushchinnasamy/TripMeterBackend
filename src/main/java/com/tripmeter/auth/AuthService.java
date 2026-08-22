@@ -6,6 +6,7 @@ import com.tripmeter.auth.dto.TokenResponse;
 import com.tripmeter.common.BusinessException;
 import com.tripmeter.common.ErrorCode;
 import com.tripmeter.rider.Rider;
+import com.tripmeter.rider.RiderProvisioningService;
 import com.tripmeter.rider.RiderRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -32,6 +33,7 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final RiderProvisioningService riderProvisioningService;
 
     @Transactional
     public TokenResponse register(RegisterRequest request) {
@@ -45,6 +47,7 @@ public class AuthService {
         rider.setPasswordHash(passwordEncoder.encode(request.password()));
         rider.setDisplayName(request.displayName().trim());
         rider = riderRepository.save(rider);
+        riderProvisioningService.provisionProfile(rider.getId());
 
         return issueTokens(rider.getId());
     }
