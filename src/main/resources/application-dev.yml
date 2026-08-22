@@ -1,0 +1,29 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/tripmeter
+    username: tripmeter
+    password: tripmeter
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      idle-timeout: 30000
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  jpa:
+    show-sql: true
+
+logging:
+  level:
+    com.tripmeter: DEBUG
+
+# Dev-only default so a fresh checkout can boot without exporting env vars.
+# Never reused in test/prod - real key must come from TRIPMETER_ENCRYPTION_KEY.
+tripmeter:
+  encryption:
+    key: ${TRIPMETER_ENCRYPTION_KEY:MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=}
+  jwt:
+    secret: ${JWT_SECRET:ZGV2LW9ubHktc2VjcmV0LWtleS1kby1ub3QtdXNlLWluLXByb2QtZW52aXJvbm1lbnQtMTIzNDU2Nzg=}
+  jobs:
+    token: ${JOB_RUNNER_TOKEN:dev-job-runner-token}

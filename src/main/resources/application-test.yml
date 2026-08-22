@@ -1,0 +1,17 @@
+spring:
+  jpa:
+    show-sql: false
+    hibernate:
+      ddl-auto: validate
+
+tripmeter:
+  encryption:
+    key: ${TRIPMETER_ENCRYPTION_KEY:MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=}
+  jwt:
+    secret: ${JWT_SECRET:dGVzdC1vbmx5LXNlY3JldC1rZXktZG8tbm90LXVzZS1lbHNld2hlcmUtMTIzNDU2Nzg=}
+  jobs:
+    token: ${JOB_RUNNER_TOKEN:test-job-runner-token}
+
+logging:
+  level:
+    com.tripmeter: DEBUG
