@@ -32,6 +32,7 @@ public class RiderProfileController {
     private final RiderProfileService riderProfileService;
     private final OtpService otpService;
     private final EmergencyContactService emergencyContactService;
+    private final AccountDeletionService accountDeletionService;
 
     @GetMapping
     public RiderProfileResponse getProfile(@CurrentRider UUID riderId) {
@@ -41,6 +42,12 @@ public class RiderProfileController {
     @PutMapping
     public RiderProfileResponse updateProfile(@CurrentRider UUID riderId, @Valid @RequestBody UpdateProfileRequest request) {
         return riderProfileService.updateProfile(riderId, request);
+    }
+
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteAccount(@CurrentRider UUID riderId) {
+        accountDeletionService.deleteAccount(riderId);
     }
 
     @PostMapping("/reveal")

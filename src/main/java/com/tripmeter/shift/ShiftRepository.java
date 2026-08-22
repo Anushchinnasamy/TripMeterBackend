@@ -14,6 +14,8 @@ public interface ShiftRepository extends JpaRepository<Shift, UUID>, JpaSpecific
 
     Optional<Shift> findByRiderIdAndClientUuid(UUID riderId, UUID clientUuid);
 
+    List<Shift> findByRiderIdAndDeletedAtIsNullAndSupersededByIsNullOrderByStartedAtDesc(UUID riderId);
+
     @Query("SELECT s.startedAt FROM Shift s WHERE s.riderId = :riderId AND s.deletedAt IS NULL "
             + "AND s.supersededBy IS NULL AND s.startedAt >= :from AND s.startedAt < :to")
     List<Instant> findActiveStartTimesInRange(

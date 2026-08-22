@@ -55,7 +55,7 @@ public class PlatformService implements PlatformQueryService {
                 .orElse(false);
     }
 
-    private static PlatformResponse toResponse(Platform platform) {
+    static PlatformResponse toResponse(Platform platform) {
         return new PlatformResponse(platform.getId(), platform.getCode(), platform.getDisplayName(), platform.isSystem());
     }
 }

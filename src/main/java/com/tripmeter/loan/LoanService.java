@@ -205,7 +205,7 @@ public class LoanService implements LoanQueryService {
                 loan.getEmiAmount(), loan.isActive(), loan.getClosedAt());
     }
 
-    private static EmiPaymentResponse toResponse(EmiPayment payment) {
+    static EmiPaymentResponse toResponse(EmiPayment payment) {
         return new EmiPaymentResponse(
                 payment.getId(), payment.getInstallmentNo(), payment.getDueDate(), payment.getEmiAmount(),
                 payment.getPrincipalComponent(), payment.getInterestComponent(), payment.getOutstandingAfter(),

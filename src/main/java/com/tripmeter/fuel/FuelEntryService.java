@@ -74,7 +74,7 @@ public class FuelEntryService {
         }
     }
 
-    private static FuelEntryResponse toResponse(FuelEntry entry) {
+    static FuelEntryResponse toResponse(FuelEntry entry) {
         return new FuelEntryResponse(
                 entry.getId(), entry.getVehicleId(), entry.getFilledAt(), entry.getOdometer(), entry.getLitres(),
                 entry.getPricePerLitre(), entry.getTotalAmount(), entry.isTankFull(), entry.getStationName(),

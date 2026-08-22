@@ -66,7 +66,7 @@ public class RecurringExpenseService {
         return recurring;
     }
 
-    private static RecurringExpenseResponse toResponse(RecurringExpense recurring) {
+    static RecurringExpenseResponse toResponse(RecurringExpense recurring) {
         return new RecurringExpenseResponse(
                 recurring.getId(), recurring.getVehicleId(), recurring.getCategory(), recurring.getAmount(),
                 recurring.getPeriod(), recurring.getStartDate(), recurring.getEndDate(), recurring.isActive());

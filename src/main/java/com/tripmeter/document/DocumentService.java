@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class DocumentService {
+public class DocumentService implements RiderDocumentPurger {
 
     private static final long MAX_FILE_SIZE_BYTES = 5L * 1024 * 1024;
     private static final Duration PRESIGNED_URL_TTL = Duration.ofMinutes(5);
@@ -97,6 +97,17 @@ public class DocumentService {
         riderDocumentRepository.delete(document);
     }
 
+    @Override
+    @Transactional
+    public int purgeAllForRider(UUID riderId) {
+        List<RiderDocument> documents = riderDocumentRepository.findByRiderId(riderId);
+        for (RiderDocument document : documents) {
+            storageService.delete(document.getStorageKey());
+            riderDocumentRepository.delete(document);
+        }
+        return documents.size();
+    }
+
     private RiderDocument findOwned(UUID riderId, UUID documentId) {
         RiderDocument document = riderDocumentRepository.findById(documentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Document not found"));
@@ -106,7 +117,7 @@ public class DocumentService {
         return document;
     }
 
-    private static DocumentResponse toResponse(RiderDocument document) {
+    static DocumentResponse toResponse(RiderDocument document) {
         return new DocumentResponse(
                 document.getId(),
                 document.getVehicleId(),

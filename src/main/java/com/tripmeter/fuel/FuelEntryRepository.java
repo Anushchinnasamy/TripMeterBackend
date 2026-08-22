@@ -10,4 +10,6 @@ public interface FuelEntryRepository extends JpaRepository<FuelEntry, UUID> {
     Optional<FuelEntry> findByRiderIdAndClientUuid(UUID riderId, UUID clientUuid);
 
     List<FuelEntry> findByVehicleIdOrderByFilledAtAsc(UUID vehicleId);
+
+    List<FuelEntry> findByRiderId(UUID riderId);
 }

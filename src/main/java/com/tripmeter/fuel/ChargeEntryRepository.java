@@ -10,4 +10,6 @@ public interface ChargeEntryRepository extends JpaRepository<ChargeEntry, UUID> 
     Optional<ChargeEntry> findByRiderIdAndClientUuid(UUID riderId, UUID clientUuid);
 
     List<ChargeEntry> findByVehicleIdOrderByChargedAtAsc(UUID vehicleId);
+
+    List<ChargeEntry> findByRiderId(UUID riderId);
 }

@@ -67,7 +67,7 @@ public class ExpenseService {
         return expense;
     }
 
-    private static ExpenseResponse toResponse(Expense expense) {
+    static ExpenseResponse toResponse(Expense expense) {
         return new ExpenseResponse(
                 expense.getId(), expense.getVehicleId(), expense.getCategory(), expense.getAmount(),
                 expense.getIncurredAt(), expense.getDescription(), expense.getOdometer(), expense.getClientUuid());

@@ -9,5 +9,7 @@ public interface PlatformRepository extends JpaRepository<Platform, UUID> {
 
     List<Platform> findByRiderIdIsNullOrRiderId(UUID riderId);
 
+    List<Platform> findByRiderId(UUID riderId);
+
     Optional<Platform> findByCodeAndRiderIdIsNull(String code);
 }

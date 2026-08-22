@@ -132,7 +132,7 @@ public class MonthlyLedgerService {
         return Optional.of(entry);
     }
 
-    private static MonthlyEntryResponse toResponse(MonthlyEntry entry) {
+    static MonthlyEntryResponse toResponse(MonthlyEntry entry) {
         return new MonthlyEntryResponse(
                 entry.getId(), entry.getYearMonth(), entry.getSource(), entry.getGrossEarnings(),
                 entry.getTotalExpenses(), entry.getNetEarnings(), entry.getWorkingDays(), entry.getTotalKm(),

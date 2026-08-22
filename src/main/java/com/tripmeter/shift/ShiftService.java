@@ -300,7 +300,7 @@ public class ShiftService implements ShiftQueryService {
         return shift;
     }
 
-    private static ShiftResponse toResponse(Shift shift) {
+    static ShiftResponse toResponse(Shift shift) {
         return new ShiftResponse(
                 shift.getId(), shift.getVehicleId(), shift.getPlatformId(), shift.getStartedAt(), shift.getEndedAt(),
                 shift.getGrossEarnings(), shift.getTips(), shift.getOrdersCount(), shift.getStartOdometer(),

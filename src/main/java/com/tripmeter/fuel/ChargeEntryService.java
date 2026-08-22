@@ -77,7 +77,7 @@ public class ChargeEntryService {
         }
     }
 
-    private static ChargeEntryResponse toResponse(ChargeEntry entry) {
+    static ChargeEntryResponse toResponse(ChargeEntry entry) {
         return new ChargeEntryResponse(
                 entry.getId(), entry.getVehicleId(), entry.getChargedAt(), entry.getOdometer(), entry.getUnitsKwh(),
                 entry.getTariffPerUnit(), entry.getSocBeforePct(), entry.getSocAfterPct(), entry.getSource(),
