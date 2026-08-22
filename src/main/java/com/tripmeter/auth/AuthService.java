@@ -5,12 +5,10 @@ import com.tripmeter.auth.dto.RegisterRequest;
 import com.tripmeter.auth.dto.TokenResponse;
 import com.tripmeter.common.BusinessException;
 import com.tripmeter.common.ErrorCode;
+import com.tripmeter.common.Hashing;
 import com.tripmeter.rider.Rider;
 import com.tripmeter.rider.RiderProvisioningService;
 import com.tripmeter.rider.RiderRepository;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
@@ -68,7 +66,7 @@ public class AuthService {
 
     @Transactional
     public TokenResponse refresh(String rawRefreshToken) {
-        RefreshToken existing = refreshTokenRepository.findByTokenHash(hash(rawRefreshToken))
+        RefreshToken existing = refreshTokenRepository.findByTokenHash(Hashing.sha256Hex(rawRefreshToken))
                 .filter(t -> t.isActive(Instant.now()))
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED, "Invalid or expired refresh token"));
 
@@ -80,7 +78,7 @@ public class AuthService {
 
     @Transactional
     public void logout(String rawRefreshToken) {
-        refreshTokenRepository.findByTokenHash(hash(rawRefreshToken)).ifPresent(token -> {
+        refreshTokenRepository.findByTokenHash(Hashing.sha256Hex(rawRefreshToken)).ifPresent(token -> {
             if (token.getRevokedAt() == null) {
                 token.setRevokedAt(Instant.now());
                 refreshTokenRepository.save(token);
@@ -99,7 +97,7 @@ public class AuthService {
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setId(UUID.randomUUID());
         refreshToken.setRiderId(riderId);
-        refreshToken.setTokenHash(hash(rawRefreshToken));
+        refreshToken.setTokenHash(Hashing.sha256Hex(rawRefreshToken));
         refreshToken.setCreatedAt(Instant.now());
         refreshToken.setExpiresAt(Instant.now().plus(REFRESH_TOKEN_TTL));
         refreshToken.setRotatedFrom(rotatedFrom);
@@ -114,17 +112,4 @@ public class AuthService {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    private static String hash(String rawToken) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hashBytes = digest.digest(rawToken.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder(hashBytes.length * 2);
-            for (byte b : hashBytes) {
-                hex.append(String.format("%02x", b));
-            }
-            return hex.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 not available", e);
-        }
-    }
 }

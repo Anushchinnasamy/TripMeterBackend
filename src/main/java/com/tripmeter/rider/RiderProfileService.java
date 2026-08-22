@@ -3,13 +3,11 @@ package com.tripmeter.rider;
 import com.tripmeter.auth.StepUpAuthService;
 import com.tripmeter.common.BusinessException;
 import com.tripmeter.common.ErrorCode;
+import com.tripmeter.common.Hashing;
 import com.tripmeter.common.crypto.Masker;
 import com.tripmeter.rider.dto.RevealResponse;
 import com.tripmeter.rider.dto.RiderProfileResponse;
 import com.tripmeter.rider.dto.UpdateProfileRequest;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -85,7 +83,7 @@ public class RiderProfileService {
         audit.setRiderId(riderId);
         audit.setFieldName(field.name());
         audit.setAccessedAt(Instant.now());
-        audit.setIpHash(hashIp(clientIp));
+        audit.setIpHash(Hashing.sha256Hex(clientIp));
         sensitiveAccessAuditRepository.save(audit);
 
         return new RevealResponse(field, value);
@@ -106,20 +104,6 @@ public class RiderProfileService {
             return null;
         }
         return value.trim();
-    }
-
-    private static String hashIp(String clientIp) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hashBytes = digest.digest(clientIp.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder(hashBytes.length * 2);
-            for (byte b : hashBytes) {
-                hex.append(String.format("%02x", b));
-            }
-            return hex.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 not available", e);
-        }
     }
 
     private static RiderProfileResponse toResponse(Rider rider, RiderProfile profile) {

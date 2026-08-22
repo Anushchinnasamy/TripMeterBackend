@@ -11,6 +11,11 @@ tripmeter:
     secret: ${JWT_SECRET:dGVzdC1vbmx5LXNlY3JldC1rZXktZG8tbm90LXVzZS1lbHNld2hlcmUtMTIzNDU2Nzg=}
   jobs:
     token: ${JOB_RUNNER_TOKEN:test-job-runner-token}
+  r2:
+    account-id: ${R2_ACCOUNT_ID:test-placeholder-account}
+    access-key: ${R2_ACCESS_KEY:test-placeholder-key}
+    secret-key: ${R2_SECRET_KEY:test-placeholder-secret}
+    bucket: ${R2_BUCKET:tripmeter-test}
 
 logging:
   level:
