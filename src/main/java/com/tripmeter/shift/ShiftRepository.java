@@ -1,6 +1,7 @@
 package com.tripmeter.shift;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,6 +13,15 @@ import org.springframework.data.repository.query.Param;
 public interface ShiftRepository extends JpaRepository<Shift, UUID>, JpaSpecificationExecutor<Shift> {
 
     Optional<Shift> findByRiderIdAndClientUuid(UUID riderId, UUID clientUuid);
+
+    @Query("SELECT s.startedAt FROM Shift s WHERE s.riderId = :riderId AND s.deletedAt IS NULL "
+            + "AND s.supersededBy IS NULL AND s.startedAt >= :from AND s.startedAt < :to")
+    List<Instant> findActiveStartTimesInRange(
+            @Param("riderId") UUID riderId, @Param("from") Instant from, @Param("to") Instant to);
+
+    @Query("SELECT COALESCE(SUM(s.endOdometer - s.startOdometer), 0) FROM Shift s "
+            + "WHERE s.vehicleId = :vehicleId AND s.deletedAt IS NULL AND s.supersededBy IS NULL")
+    BigDecimal sumDistanceForVehicle(@Param("vehicleId") UUID vehicleId);
 
     /**
      * Active shifts on the same vehicle whose odometer range intersects

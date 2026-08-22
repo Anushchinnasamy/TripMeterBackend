@@ -15,10 +15,13 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -26,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class ShiftService {
+public class ShiftService implements ShiftQueryService {
 
     private static final Duration MAX_SHIFT_DURATION = Duration.ofHours(20);
 
@@ -143,6 +146,22 @@ public class ShiftService {
         }
 
         return new ShiftPageResponse(rows.stream().map(ShiftService::toResponse).toList(), nextCursor);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<LocalDate> getDistinctShiftDatesInMonth(UUID riderId, YearMonth yearMonth) {
+        Instant from = IndiaTime.startOfMonth(yearMonth);
+        Instant to = IndiaTime.endOfMonth(yearMonth);
+        return shiftRepository.findActiveStartTimesInRange(riderId, from, to).stream()
+                .map(IndiaTime::toDate)
+                .collect(Collectors.toSet());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal getTotalDistanceForVehicle(UUID vehicleId) {
+        return shiftRepository.sumDistanceForVehicle(vehicleId);
     }
 
     private void requireOwnedVehicle(UUID vehicleId, UUID riderId) {

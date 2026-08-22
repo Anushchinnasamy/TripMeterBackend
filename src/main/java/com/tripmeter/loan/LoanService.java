@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class LoanService {
+public class LoanService implements LoanQueryService {
 
     private final LoanRepository loanRepository;
     private final EmiPaymentRepository emiPaymentRepository;
@@ -181,6 +181,12 @@ public class LoanService {
                 MoneyUtil.money(revisedTotalInterest),
                 MoneyUtil.money(originalTotalInterest.subtract(revisedTotalInterest)),
                 loan.getTenureMonths() - revisedTenureMonths);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal getTotalActiveEmiAmount(UUID riderId) {
+        return loanRepository.sumActiveEmiAmount(riderId);
     }
 
     private Loan findOwned(UUID riderId, UUID loanId) {
