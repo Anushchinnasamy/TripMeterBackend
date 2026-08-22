@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class VehicleService {
+public class VehicleService implements VehicleQueryService {
 
     private final VehicleRepository vehicleRepository;
 
@@ -111,6 +111,25 @@ public class VehicleService {
         vehicle.setActive(false);
         vehicleRepository.save(vehicle);
         return toResponse(vehicle);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean existsForRider(UUID vehicleId, UUID riderId) {
+        return vehicleRepository.findById(vehicleId)
+                .map(v -> v.getRiderId().equals(riderId))
+                .orElse(false);
+    }
+
+    @Override
+    @Transactional
+    public void bumpOdometerIfHigher(UUID vehicleId, BigDecimal candidateOdometer) {
+        vehicleRepository.findById(vehicleId).ifPresent(vehicle -> {
+            if (candidateOdometer.compareTo(vehicle.getCurrentOdometer()) > 0) {
+                vehicle.setCurrentOdometer(candidateOdometer);
+                vehicleRepository.save(vehicle);
+            }
+        });
     }
 
     private Vehicle findOwned(UUID riderId, UUID vehicleId) {

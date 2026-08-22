@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class PlatformService {
+public class PlatformService implements PlatformQueryService {
 
     private final PlatformRepository platformRepository;
 
@@ -45,6 +45,14 @@ public class PlatformService {
             throw new BusinessException(ErrorCode.ALREADY_EXISTS, "A platform with this code already exists");
         }
         return toResponse(platform);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isUsableByRider(UUID platformId, UUID riderId) {
+        return platformRepository.findById(platformId)
+                .map(p -> p.isSystem() || riderId.equals(p.getRiderId()))
+                .orElse(false);
     }
 
     private static PlatformResponse toResponse(Platform platform) {
