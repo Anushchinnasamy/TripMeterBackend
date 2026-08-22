@@ -1,5 +1,7 @@
 package com.tripmeter.ev;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.tripmeter.auth.CurrentRider;
 import com.tripmeter.ev.dto.EvProjectionRequest;
 import com.tripmeter.ev.dto.EvProjectionResponse;
@@ -12,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "EV Projection", description = "Breakeven projection for switching a petrol vehicle to electric.")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/vehicles/{vehicleId}/ev-projection")
 @RequiredArgsConstructor

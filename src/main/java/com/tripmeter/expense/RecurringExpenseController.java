@@ -1,5 +1,7 @@
 package com.tripmeter.expense;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.tripmeter.auth.CurrentRider;
 import com.tripmeter.expense.dto.CreateRecurringExpenseRequest;
 import com.tripmeter.expense.dto.RecurringExpenseResponse;
@@ -17,6 +19,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Recurring Expenses", description = "Recurring expense templates (insurance, connectivity, etc.).")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/recurring-expenses")
 @RequiredArgsConstructor

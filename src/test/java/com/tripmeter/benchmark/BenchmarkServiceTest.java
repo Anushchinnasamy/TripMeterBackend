@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import com.tripmeter.benchmark.dto.CityBenchmarkResponse;
+import com.tripmeter.common.metrics.TripMeterMetrics;
 import com.tripmeter.earnings.EarningsQueryService;
 import com.tripmeter.platform.PlatformQueryService;
 import com.tripmeter.rider.RiderProfileQueryService;
@@ -39,12 +40,16 @@ class BenchmarkServiceTest {
     @Mock
     private PlatformQueryService platformQueryService;
 
+    @Mock
+    private TripMeterMetrics metrics;
+
     private BenchmarkService benchmarkService;
 
     @BeforeEach
     void setUp() {
         benchmarkService = new BenchmarkService(
-                cityBenchmarkRepository, riderProfileQueryService, shiftQueryService, earningsQueryService, platformQueryService);
+                cityBenchmarkRepository, riderProfileQueryService, shiftQueryService, earningsQueryService,
+                platformQueryService, metrics);
     }
 
     @Test

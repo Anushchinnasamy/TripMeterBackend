@@ -1,5 +1,7 @@
 package com.tripmeter.expense;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.tripmeter.auth.CurrentRider;
 import com.tripmeter.common.BusinessException;
 import com.tripmeter.common.ErrorCode;
@@ -25,6 +27,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Expenses", description = "One-off expense entries.")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/expenses")
 @RequiredArgsConstructor

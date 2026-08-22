@@ -1,6 +1,8 @@
-# Multi-stage build: a full Maven+JDK image compiles the jar, then only the
-# JRE and the built jar are carried into the runtime image - keeps the final
-# image small and free of build tooling, which matters on Render's free tier.
+# Multi-stage build: a full Maven+JDK image compiles the jar, then only a
+# distroless JRE and the built jar are carried into the runtime image - no
+# shell, no package manager, no build tooling in the final image. That
+# matters twice over here: less attack surface for a public-internet-facing
+# service, and a smaller image on Render's free tier.
 
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /build
@@ -11,16 +13,28 @@ RUN mvn -B dependency:go-offline
 COPY src src
 RUN mvn -B -DskipTests package
 
-FROM eclipse-temurin:17-jre-jammy
+# distroless's nonroot variant runs as a non-root user by default - never run
+# the JVM as root in a container reachable from the public internet.
+FROM gcr.io/distroless/java17-debian12:nonroot
 WORKDIR /app
-# Runs as a non-root user - never run the JVM as root in a container that
-# will be reachable from the public internet.
-RUN useradd --system --create-home --shell /usr/sbin/nologin appuser
 COPY --from=build /build/target/*.jar app.jar
-RUN chown appuser:appuser app.jar
-USER appuser
 
 EXPOSE 8080
 # Render sets PORT itself; server.port in application.yml defaults to 8080,
 # matching what Render's free-tier web service expects by default.
-ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]
+#
+# JVM flags tuned for Render's free-tier 512 MB container:
+#   MaxRAMPercentage=70   - leaves headroom for off-heap/metaspace/threads
+#                            rather than letting the heap claim everything
+#   UseSerialGC           - the lowest-memory-overhead collector; G1's extra
+#                            bookkeeping isn't worth it on a single vCPU
+#   Xss512k               - smaller per-thread stack; this app's request
+#                            handling doesn't need the 1MB JVM default
+#   TieredStopAtLevel=1    - C1-only JIT compilation, trading peak throughput
+#                            for a faster cold start, which is what actually
+#                            matters when a sleeping free-tier instance
+#                            already costs the rider 30-60s on first request
+# distroless has no shell, so this must stay exec form (no `sh -c` wrapping
+# possible anyway) - it already was, but worth calling out since a shell-form
+# ENTRYPOINT would simply fail to start here.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-XX:+UseSerialGC", "-Xss512k", "-XX:TieredStopAtLevel=1", "-jar", "app.jar"]

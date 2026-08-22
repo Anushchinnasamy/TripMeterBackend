@@ -1,5 +1,7 @@
 package com.tripmeter.platform;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.tripmeter.auth.CurrentRider;
 import com.tripmeter.platform.dto.CreatePlatformRequest;
 import com.tripmeter.platform.dto.PlatformResponse;
@@ -15,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Platforms", description = "Gig platforms (Swiggy, Zomato, Rapido, ...) a rider drives for, including custom ones.")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/platforms")
 @RequiredArgsConstructor

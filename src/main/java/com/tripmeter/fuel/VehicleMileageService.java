@@ -3,6 +3,7 @@ package com.tripmeter.fuel;
 import com.tripmeter.common.BusinessException;
 import com.tripmeter.common.ErrorCode;
 import com.tripmeter.common.MoneyUtil;
+import com.tripmeter.common.metrics.TripMeterMetrics;
 import com.tripmeter.fuel.dto.MileageIntervalResponse;
 import com.tripmeter.fuel.dto.MileageResponse;
 import com.tripmeter.vehicle.VehicleQueryService;
@@ -24,6 +25,7 @@ public class VehicleMileageService implements MileageQueryService {
     private final FuelEntryRepository fuelEntryRepository;
     private final ChargeEntryRepository chargeEntryRepository;
     private final VehicleQueryService vehicleQueryService;
+    private final TripMeterMetrics metrics;
 
     @Transactional(readOnly = true)
     public MileageResponse getMileage(UUID riderId, UUID vehicleId) {
@@ -61,6 +63,8 @@ public class VehicleMileageService implements MileageQueryService {
         if (rolling.kmPerLitre() != null && latestPrice.isPresent()) {
             costPerKm = MoneyUtil.safeDivide(latestPrice.get(), rolling.kmPerLitre(), 2);
             costPerKmReason = null;
+        } else {
+            metrics.incrementMileageComputationFailure();
         }
 
         List<MileageIntervalResponse> intervalResponses = intervals.stream()
@@ -89,6 +93,9 @@ public class VehicleMileageService implements MileageQueryService {
         List<EfficiencyEngine.EfficiencyInterval> intervals = EfficiencyEngine.computeIntervals(points);
         EfficiencyEngine.RollingEfficiencyResult rolling = EfficiencyEngine.rolling(intervals, ROLLING_WINDOW);
         String trend = "NOT_APPLICABLE";
+        if (rolling.reason() != null) {
+            metrics.incrementMileageComputationFailure();
+        }
 
         List<MileageIntervalResponse> intervalResponses = intervals.stream()
                 .map(i -> new MileageIntervalResponse(i.chargedAt(), i.chargedAt(), i.distanceKm(), i.unitsFromBattery(), i.efficiencyKmPerKwh()))

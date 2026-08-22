@@ -16,6 +16,16 @@ tripmeter:
     access-key: ${R2_ACCESS_KEY:test-placeholder-key}
     secret-key: ${R2_SECRET_KEY:test-placeholder-secret}
     bucket: ${R2_BUCKET:tripmeter-test}
+  # Raised well above anything the rest of the integration suite could hit in
+  # a minute/hour - AuthIntegrationTest alone calls /api/v1/auth/register a
+  # dozen times in one class. RateLimitIntegrationTest overrides just the
+  # limit it's exercising via @DynamicPropertySource, so the mechanism is
+  # still verified end-to-end without every other test tripping it.
+  rate-limit:
+    global-per-rider-per-minute: 100000
+    auth-per-ip-per-minute: 100000
+    otp-per-hour: 100000
+    document-upload-per-hour: 100000
 
 logging:
   level:

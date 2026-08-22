@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <!--
+        dev/test get a human-readable console line - nobody wants to read raw
+        JSON while developing locally. Every other profile (prod, and any
+        future one) gets the JSON encoder, since Render's log viewer and any
+        real aggregator both want structured lines, not a pattern string to
+        re-parse. logging.level.* from application*.yml still applies on top
+        of this - Spring Boot's LoggingSystem sets levels after this file is
+        parsed, so nothing here hardcodes a level for com.tripmeter.
+    -->
+    <springProfile name="dev,test">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <pattern>%d{HH:mm:ss.SSS} %-5level [%X{correlationId}] %logger{36} -- %msg%n</pattern>
+            </encoder>
+        </appender>
+    </springProfile>
+
+    <springProfile name="!dev &amp; !test">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder class="com.tripmeter.common.logging.JsonLogEncoder" />
+        </appender>
+    </springProfile>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE" />
+    </root>
+</configuration>

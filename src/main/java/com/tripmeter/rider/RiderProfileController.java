@@ -1,5 +1,7 @@
 package com.tripmeter.rider;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.tripmeter.auth.CurrentRider;
 import com.tripmeter.rider.dto.EmergencyContactRequest;
 import com.tripmeter.rider.dto.EmergencyContactResponse;
@@ -24,6 +26,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Rider Profile", description = "The calling rider's own profile, phone verification, and emergency contacts.")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/me")
 @RequiredArgsConstructor

@@ -3,6 +3,7 @@ package com.tripmeter.sync;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tripmeter.common.BusinessException;
 import com.tripmeter.common.ErrorCode;
+import com.tripmeter.common.metrics.TripMeterMetrics;
 import com.tripmeter.expense.ExpenseService;
 import com.tripmeter.expense.dto.CreateExpenseRequest;
 import com.tripmeter.fuel.ChargeEntryService;
@@ -47,11 +48,13 @@ public class SyncService {
     private final ExpenseService expenseService;
     private final ObjectMapper objectMapper;
     private final Validator validator;
+    private final TripMeterMetrics metrics;
 
     public SyncBatchResponse processBatch(UUID riderId, SyncBatchRequest request) {
         if (request.operations().size() > MAX_BATCH_SIZE) {
             throw new BusinessException(ErrorCode.BATCH_TOO_LARGE, "Batch must not exceed " + MAX_BATCH_SIZE + " operations");
         }
+        metrics.recordSyncBatchSize(request.operations().size());
 
         return new SyncBatchResponse(request.operations().stream()
                 .map(operation -> processOperation(riderId, operation))

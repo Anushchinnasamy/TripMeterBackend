@@ -1,5 +1,7 @@
 package com.tripmeter.loan;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.tripmeter.auth.CurrentRider;
 import com.tripmeter.loan.dto.CreateLoanRequest;
 import com.tripmeter.loan.dto.EmiPaymentResponse;
@@ -22,6 +24,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Loans", description = "Loan and EMI schedule management, payments, and prepayment simulation.")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/loans")
 @RequiredArgsConstructor

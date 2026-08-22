@@ -1,5 +1,7 @@
 package com.tripmeter.vehicle;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.tripmeter.auth.CurrentRider;
 import com.tripmeter.vehicle.dto.CreateVehicleRequest;
 import com.tripmeter.vehicle.dto.UpdateVehicleRequest;
@@ -19,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Vehicles", description = "Vehicle CRUD and service-due tracking.")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/vehicles")
 @RequiredArgsConstructor

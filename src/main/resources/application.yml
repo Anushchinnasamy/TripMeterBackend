@@ -66,6 +66,11 @@ tripmeter:
     access-key: ${R2_ACCESS_KEY:}
     secret-key: ${R2_SECRET_KEY:}
     bucket: ${R2_BUCKET:}
+  rate-limit:
+    global-per-rider-per-minute: 100
+    auth-per-ip-per-minute: 10
+    otp-per-hour: 3
+    document-upload-per-hour: 20
   # No provider chosen yet - blank means HttpFuelPriceProvider short-circuits
   # to "unavailable" and FuelPriceService falls back to its cache. Set once
   # a real provider is selected; see HttpFuelPriceProvider's own Javadoc for

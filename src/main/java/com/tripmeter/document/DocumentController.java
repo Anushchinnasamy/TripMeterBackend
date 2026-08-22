@@ -1,5 +1,7 @@
 package com.tripmeter.document;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.tripmeter.auth.CurrentRider;
 import com.tripmeter.document.dto.DocumentResponse;
 import com.tripmeter.document.dto.DocumentUrlResponse;
@@ -20,6 +22,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+@Tag(name = "Documents", description = "Vehicle/rider document storage with expiry reminders.")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/documents")
 @RequiredArgsConstructor

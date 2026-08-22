@@ -4,11 +4,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tripmeter.common.BusinessException;
 import com.tripmeter.common.ErrorCode;
 import com.tripmeter.common.IndiaTime;
+import com.tripmeter.common.metrics.TripMeterMetrics;
 import com.tripmeter.common.outbox.Outbox;
 import com.tripmeter.common.outbox.OutboxRepository;
 import com.tripmeter.document.DocumentReminderService;
 import com.tripmeter.earnings.EarningsEngine;
 import com.tripmeter.loan.EmiPaymentRepository;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +45,7 @@ public class JobRunner {
     private final OutboxRepository outboxRepository;
     private final EarningsEngine earningsEngine;
     private final ObjectMapper objectMapper;
+    private final TripMeterMetrics metrics;
 
     // @SchedulerLock's AOP interceptor can't wrap a primitive return type (it has
     // no "lock not acquired" value to hand back), so these return the boxed type.
@@ -76,10 +79,12 @@ public class JobRunner {
         int processed = 0;
         int deadLettered = 0;
         for (Outbox entry : pending) {
+            metrics.recordOutboxLag(Duration.between(entry.getCreatedAt(), Instant.now()));
             if (processOutboxEntry(entry)) {
                 processed++;
             } else if (entry.getDeadLetteredAt() != null) {
                 deadLettered++;
+                metrics.incrementOutboxDeadLettered();
             }
         }
         return new OutboxDrainResult(processed, deadLettered);

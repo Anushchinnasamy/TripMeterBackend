@@ -1,5 +1,7 @@
 package com.tripmeter.fuel;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.tripmeter.auth.CurrentRider;
 import com.tripmeter.fuel.dto.CreateFuelEntryRequest;
 import com.tripmeter.fuel.dto.FuelEntryResponse;
@@ -18,6 +20,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Fuel Entries", description = "Petrol/diesel fill-up entries.")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/fuel-entries")
 @RequiredArgsConstructor

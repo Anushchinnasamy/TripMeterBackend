@@ -4,6 +4,7 @@ import com.tripmeter.benchmark.dto.CityBenchmarkResponse;
 import com.tripmeter.common.BusinessException;
 import com.tripmeter.common.ErrorCode;
 import com.tripmeter.common.MoneyUtil;
+import com.tripmeter.common.metrics.TripMeterMetrics;
 import com.tripmeter.earnings.EarningsQueryService;
 import com.tripmeter.platform.PlatformQueryService;
 import com.tripmeter.rider.RiderProfileQueryService;
@@ -42,6 +43,7 @@ public class BenchmarkService {
     private final ShiftQueryService shiftQueryService;
     private final EarningsQueryService earningsQueryService;
     private final PlatformQueryService platformQueryService;
+    private final TripMeterMetrics metrics;
 
     @Transactional
     public CityBenchmarkResponse getMyCityBenchmark(UUID riderId, UUID platformId, LocalDate periodStart, LocalDate periodEnd) {
@@ -77,6 +79,7 @@ public class BenchmarkService {
 
         int riderCount = netPerHourByRider.size();
         if (!BenchmarkCalculator.meetsKAnonymity(riderCount)) {
+            metrics.incrementBenchmarkCohortRejection();
             return new CityBenchmarkResponse(
                     city, platformId, periodStart, periodEnd, GRANULARITY_WEEKLY, null, null, null, riderCount, "INSUFFICIENT_COHORT");
         }

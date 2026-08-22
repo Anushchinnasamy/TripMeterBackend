@@ -1,5 +1,7 @@
 package com.tripmeter.fuel;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.tripmeter.auth.CurrentRider;
 import com.tripmeter.fuel.dto.MileageResponse;
 import java.util.UUID;
@@ -9,6 +11,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Mileage", description = "Tank-to-tank mileage / EV efficiency and trend for one vehicle.")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/vehicles/{vehicleId}/mileage")
 @RequiredArgsConstructor
