@@ -44,12 +44,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(ApiError.of(ErrorCode.UNAUTHORIZED, "Invalid credentials", request.getRequestURI()));
     }
 
-    @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<ApiError> handleMaxUpload(MaxUploadSizeExceededException ex, HttpServletRequest request) {
-        return ResponseEntity.status(ErrorCode.FILE_TOO_LARGE.status())
-                .body(ApiError.of(ErrorCode.FILE_TOO_LARGE, "File exceeds maximum allowed size", request.getRequestURI()));
-    }
-
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("Unhandled exception at {}", request.getRequestURI(), ex);
@@ -65,5 +59,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 violations.put(fe.getField(), fe.getDefaultMessage()));
         String path = request.getDescription(false).replace("uri=", "");
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ApiError.ofFieldErrors(path, violations));
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
+            MaxUploadSizeExceededException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        String path = request.getDescription(false).replace("uri=", "");
+        return ResponseEntity.status(ErrorCode.FILE_TOO_LARGE.status())
+                .body(ApiError.of(ErrorCode.FILE_TOO_LARGE, "File exceeds maximum allowed size", path));
     }
 }
