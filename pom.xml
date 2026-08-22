@@ -165,6 +165,16 @@
             <artifactId>testcontainers</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- TestRestTemplate defaults to JDK HttpURLConnection, which throws
+             "cannot retry due to server authentication, in streaming mode" on a POST
+             whose response is 401/403 - a long-standing HttpURLConnection quirk with
+             streamed request bodies. Having Apache HttpClient5 on the test classpath
+             makes Spring Boot autoconfigure it instead, which has no such limitation. -->
+        <dependency>
+            <groupId>org.apache.httpcomponents.client5</groupId>
+            <artifactId>httpclient5</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <dependencyManagement>

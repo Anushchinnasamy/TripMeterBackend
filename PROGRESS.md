@@ -44,3 +44,26 @@
 **Deferred:** nothing from Phase 1's scope. `refresh_token` / OTP-hash tables are intentionally not here - they belong to Phase 2's own migration.
 
 **Departures from CLAUDE.md:** none.
+
+## Phase 2 — Auth
+
+**Built:**
+- `V4__auth.sql`: `refresh_token` table - only a SHA-256 hex digest of the raw token is stored, never the value itself.
+- `JwtService`: HS256 access tokens (15 min, from config), subject = rider id only, no other claims.
+- `AuthService`: register (BCrypt, lowercased/trimmed email, duplicate check), login (generic `BadCredentialsException` on both "no such rider" and "wrong password" so login never leaks which one), refresh (validates + immediately revokes the presented token, issues a new pair, links via `rotatedFrom` - reusing a rotated-away token fails), logout (revokes idempotently).
+- `AuthController`: `POST /api/v1/auth/{register,login,refresh,logout,verify-password}`.
+- `SecurityConfig` (stateless, BCrypt bean, `/api/v1/auth/**` + `/api/v1/jobs/**` + actuator health + swagger permitted, everything else under `/api/v1/**` authenticated), `JwtAuthenticationFilter` (sets the rider id - and only the rider id - as the authentication principal from a valid Bearer token; an invalid/missing token just leaves the request unauthenticated rather than rejecting outright, so `permitAll` routes are unaffected), `JsonAuthenticationEntryPoint` (401 responses use the same `ApiError` shape as every other error).
+- `@CurrentRider` + `CurrentRiderArgumentResolver`, registered via `WebMvcConfig`: the only way a controller method can obtain "which rider is this". No controller anywhere accepts a rider id as a path/body parameter - `@CurrentRider` is the sole source, by construction.
+- `StepUpAuthService`: `POST /api/v1/auth/verify-password` re-checks the password and sets a 5-minute Redis flag (`stepup:{riderId}`). Deliberately fails *closed*, unlike the Phase 19 rate limiter which must fail open on a vanished Redis - for a sensitive-data reveal, forcing re-verification when the cache is empty is the safe default, not a degradation to work around.
+
+**Tests (`AuthIntegrationTest`):** register -> unauthenticated protected call (401) -> authenticated protected call (404, proving the security chain passed and only routing is missing since Phase 3 doesn't exist yet) -> refresh (old token now dead) -> logout -> refresh-after-logout (401). Plus: duplicate-email registration (409), wrong password (401), and the identity-spoofing test described below.
+
+**On the cross-tenant isolation test required by this phase's "Done when":** CLAUDE.md asks for "a test proves rider A cannot read rider B's data by guessing an id." Every endpoint in this codebase's design takes the acting rider from `@CurrentRider` (the JWT), never from a path or body parameter - Phase 2 has no endpoint yet that looks up an *owned resource* by its own id (that starts at Phase 4 with vehicles), so there is no "guess a resource id" scenario to test yet. What Phase 2 *can* prove, and does (`riderIdentityCannotBeSpoofedViaRequestBody`): register rider A and rider B, call `/verify-password` with rider A's token but rider B's password and a spoofed `riderId` field in the body - it 401s, because verification always targets the token's own subject, never anything from the request. This is the mechanism-level guarantee that makes the resource-level test trivially true once such endpoints exist; the first genuine "fetch someone else's resource by id" regression test is added in Phase 4.
+
+**Bug found and fixed while verifying against real Postgres/Redis:** `TestRestTemplate`'s default JDK `HttpURLConnection`-backed request factory throws `"cannot retry due to server authentication, in streaming mode"` on any POST whose response is 401 - a known HttpURLConnection limitation with streamed request bodies, unrelated to any WWW-Authenticate header. Added `httpclient5` as a test-scope dependency so Spring Boot autoconfigures Apache's client for `TestRestTemplate` instead, which has no such limitation. This will otherwise bite the very first 401-expecting POST test in any later phase, so it's fixed here rather than deferred.
+
+**Verification note:** same sandbox limitation as Phase 0/1 (Docker Hub pulls policy-blocked here) - verified against the sandbox's native Postgres 16 + Redis 7 via a temporary, non-Testcontainers test deleted before commit. Committed suite is Testcontainers-based as usual.
+
+**Deferred:** nothing from Phase 2's scope. OTP-based phone verification (`OtpService`, listed in the `auth/` package comment in CLAUDE.md's package layout) is Phase 3 work, not this one - it operates on `rider_profile.recovery_phone`, which doesn't exist until Phase 3's endpoints do.
+
+**Departures from CLAUDE.md:** none.
