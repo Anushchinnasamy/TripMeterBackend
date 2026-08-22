@@ -12,10 +12,13 @@ import com.tripmeter.shift.dto.ShiftPageResponse;
 import com.tripmeter.shift.dto.ShiftResponse;
 import com.tripmeter.vehicle.VehicleQueryService;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -162,6 +165,52 @@ public class ShiftService implements ShiftQueryService {
     @Transactional(readOnly = true)
     public BigDecimal getTotalDistanceForVehicle(UUID vehicleId) {
         return shiftRepository.sumDistanceForVehicle(vehicleId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ShiftDayAggregate getDayAggregate(UUID riderId, UUID vehicleId, LocalDate date) {
+        Instant from = IndiaTime.startOfDay(date);
+        Instant to = IndiaTime.endOfDay(date);
+        List<Object[]> rows = shiftRepository.findDayRows(riderId, vehicleId, from, to);
+
+        BigDecimal gross = BigDecimal.ZERO;
+        BigDecimal tips = BigDecimal.ZERO;
+        BigDecimal distanceKm = BigDecimal.ZERO;
+        BigDecimal hours = BigDecimal.ZERO;
+        int ordersCount = 0;
+
+        for (Object[] row : rows) {
+            gross = gross.add((BigDecimal) row[0]);
+            tips = tips.add((BigDecimal) row[1]);
+            BigDecimal startOdometer = (BigDecimal) row[2];
+            BigDecimal endOdometer = (BigDecimal) row[3];
+            distanceKm = distanceKm.add(endOdometer.subtract(startOdometer));
+            Instant startedAt = (Instant) row[4];
+            Instant endedAt = (Instant) row[5];
+            BigDecimal shiftHours = BigDecimal.valueOf(Duration.between(startedAt, endedAt).toSeconds())
+                    .divide(BigDecimal.valueOf(3600), 4, RoundingMode.HALF_UP);
+            hours = hours.add(shiftHours);
+            ordersCount += (Integer) row[6];
+        }
+
+        return new ShiftDayAggregate(gross, tips, distanceKm, hours, ordersCount, rows.size());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<LocalDate, Set<UUID>> getShiftDaysWithVehiclesInRange(UUID riderId, LocalDate from, LocalDate to) {
+        Instant fromInstant = IndiaTime.startOfDay(from);
+        Instant toInstant = IndiaTime.endOfDay(to);
+        List<Object[]> rows = shiftRepository.findStartTimesAndVehiclesInRange(riderId, fromInstant, toInstant);
+
+        Map<LocalDate, Set<UUID>> result = new HashMap<>();
+        for (Object[] row : rows) {
+            Instant startedAt = (Instant) row[0];
+            UUID vehicleId = (UUID) row[1];
+            result.computeIfAbsent(IndiaTime.toDate(startedAt), d -> new HashSet<>()).add(vehicleId);
+        }
+        return result;
     }
 
     private void requireOwnedVehicle(UUID vehicleId, UUID riderId) {

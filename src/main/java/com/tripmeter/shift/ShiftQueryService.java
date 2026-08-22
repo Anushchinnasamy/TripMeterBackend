@@ -3,6 +3,7 @@ package com.tripmeter.shift;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -19,4 +20,10 @@ public interface ShiftQueryService {
 
     /** Total distance (km) across every active shift ever logged for this vehicle. */
     BigDecimal getTotalDistanceForVehicle(UUID vehicleId);
+
+    /** Gross/tips/distance/hours/orders across every active shift this rider logged on this vehicle on this calendar day. */
+    ShiftDayAggregate getDayAggregate(UUID riderId, UUID vehicleId, LocalDate date);
+
+    /** Every calendar date in [from, to] on which the rider logged at least one active shift, mapped to which vehicle(s) that day. */
+    Map<LocalDate, Set<UUID>> getShiftDaysWithVehiclesInRange(UUID riderId, LocalDate from, LocalDate to);
 }

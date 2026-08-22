@@ -23,6 +23,18 @@ public interface ShiftRepository extends JpaRepository<Shift, UUID>, JpaSpecific
             + "WHERE s.vehicleId = :vehicleId AND s.deletedAt IS NULL AND s.supersededBy IS NULL")
     BigDecimal sumDistanceForVehicle(@Param("vehicleId") UUID vehicleId);
 
+    @Query("SELECT s.grossEarnings, s.tips, s.startOdometer, s.endOdometer, s.startedAt, s.endedAt, s.ordersCount "
+            + "FROM Shift s WHERE s.riderId = :riderId AND s.vehicleId = :vehicleId AND s.deletedAt IS NULL "
+            + "AND s.supersededBy IS NULL AND s.startedAt >= :from AND s.startedAt < :to")
+    List<Object[]> findDayRows(
+            @Param("riderId") UUID riderId, @Param("vehicleId") UUID vehicleId,
+            @Param("from") Instant from, @Param("to") Instant to);
+
+    @Query("SELECT s.startedAt, s.vehicleId FROM Shift s WHERE s.riderId = :riderId AND s.deletedAt IS NULL "
+            + "AND s.supersededBy IS NULL AND s.startedAt >= :from AND s.startedAt < :to")
+    List<Object[]> findStartTimesAndVehiclesInRange(
+            @Param("riderId") UUID riderId, @Param("from") Instant from, @Param("to") Instant to);
+
     /**
      * Active shifts on the same vehicle whose odometer range intersects
      * [startOdometer, endOdometer). {@code excludeId} is always bound to a

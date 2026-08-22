@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class VehicleMileageService {
+public class VehicleMileageService implements MileageQueryService {
 
     private static final int ROLLING_WINDOW = 5;
 
@@ -32,6 +32,14 @@ public class VehicleMileageService {
         }
         VehicleType type = vehicleQueryService.getType(vehicleId);
         return type == VehicleType.PETROL ? petrolMileage(vehicleId) : evEfficiency(vehicleId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal getCostPerKm(UUID vehicleId) {
+        VehicleType type = vehicleQueryService.getType(vehicleId);
+        MileageResponse mileage = type == VehicleType.PETROL ? petrolMileage(vehicleId) : evEfficiency(vehicleId);
+        return mileage.costPerKm();
     }
 
     private MileageResponse petrolMileage(UUID vehicleId) {
