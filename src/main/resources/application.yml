@@ -64,3 +64,25 @@ tripmeter:
     access-key: ${R2_ACCESS_KEY:}
     secret-key: ${R2_SECRET_KEY:}
     bucket: ${R2_BUCKET:}
+  # No provider chosen yet - blank means HttpFuelPriceProvider short-circuits
+  # to "unavailable" and FuelPriceService falls back to its cache. Set once
+  # a real provider is selected; see HttpFuelPriceProvider's own Javadoc for
+  # the expected response contract.
+  fuel-price:
+    provider-url: ${FUEL_PRICE_PROVIDER_URL:}
+    api-key: ${FUEL_PRICE_API_KEY:}
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      fuelPriceProvider:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3
+  retry:
+    instances:
+      fuelPriceProvider:
+        max-attempts: 2
+        wait-duration: 200ms
