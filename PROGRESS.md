@@ -851,3 +851,36 @@ real production database, not just against this machine's local Postgres.
 build (the deploy that already happened used an earlier commit, before the
 R2 removal above) and the fuel-price vendor decision - the user's own
 explicit choice, for now, is to leave it unconfigured.
+
+## Addendum — the R2-removal commit deployed live to Render
+
+Pushed `f17e581` (the R2 removal above) to `origin/claude/phase-by-phase-build-0cxz21`;
+the existing `trip-meter-backend` Render service (connected to this branch
+since the deploy attempts documented earlier) auto-deployed it, and it went
+live cleanly - Flyway found the same already-migrated Neon schema from the
+prior real deploy attempt (version 5, nothing to apply) and the app started
+without the R2 blank-credential crash class of bug, since there's no AWS
+SDK client to construct anymore.
+
+**`PUBLIC_BASE_URL` added to the live service** (`https://trip-meter-backend.onrender.com`,
+its own real assigned URL) via the dashboard - `render.yaml` declares it
+`sync: false` so a fresh Blueprint import will prompt for it, but this
+already-existing service needed it set directly since Blueprint sync
+doesn't retroactively add new declared vars to a running service. Saving
+it triggered a second deploy on top of the first.
+
+**Verified against the real, live, public URL - not a local proxy of it:**
+`GET /actuator/health` → `UP`. A full document round-trip through the
+actual public domain: registered a real rider, uploaded a real PNG,
+requested its signed URL, and fetched that URL with no `Authorization`
+header (exactly how a real client would) - it correctly resolved to
+`https://trip-meter-backend.onrender.com/api/v1/files/local?...` (proving
+`PUBLIC_BASE_URL` is wired correctly, not defaulting to `localhost:8080`,
+which would have silently broken every download link in production) and
+returned the image with the correct `Content-Type`. Cleaned up the test
+document and rider afterward rather than leaving them on production.
+
+**Departures from CLAUDE.md:** none - this is the user's own explicit
+instruction to proceed with the pending Render deploy, executed via
+browser automation (the user's own choice among the options offered) since
+no Render API token was available in this environment.
