@@ -8,3 +8,4 @@ target/
 .env
 HELP.md
 dump.rdb
+.env.local

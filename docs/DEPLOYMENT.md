@@ -32,8 +32,24 @@ actually trigger the first deploy.
 3. Copy the pooled connection string Neon gives you (the one with
    `-pooler` in the hostname is preferred for a web service under load).
    It looks like:
-   `postgresql://<user>:<password>@<host>-pooler.neon.tech/<db>?sslmode=require`
-4. This becomes the `DATABASE_URL` env var in Render (see step 4 below).
+   `postgresql://<user>:<password>@<host>-pooler.neon.tech/<db>?sslmode=require&channel_binding=require`
+4. **Don't paste that directly into `DATABASE_URL` - it needs reshaping
+   first.** `spring.datasource.url` (what `application-prod.yml` feeds
+   `DATABASE_URL` into) requires a `jdbc:postgresql://` URL, and the
+   PostgreSQL JDBC driver takes credentials as query parameters
+   (`?user=...&password=...`), not `user:pass@host` the way `psql` and
+   Neon's own connection string format expect. Reshape it to:
+   ```
+   jdbc:postgresql://<host>-pooler.neon.tech/<db>?user=<user>&password=<password>&sslmode=require
+   ```
+   Drop `channel_binding=require` in this reshaped form - that's a
+   libpq-specific parameter name, and whether the JDBC driver's own
+   `channelBinding` property (different casing, and not confirmed against
+   a live connection from this project's own build environment - see
+   below) accepts the same value isn't worth the risk when `sslmode=require`
+   alone already gets you encrypted transport, which is what actually
+   matters here. This reshaped URL is what becomes `DATABASE_URL` in
+   Render (see step 4 below) - not Neon's own connection string as given.
    Flyway (already enabled in `application.yml`) will run all `V1`-`V5`
    migrations automatically against this database on the app's first boot -
    no manual schema setup needed.
@@ -161,3 +177,16 @@ anything else with `401`.
   constraint that blocked Docker before it) - `podman build`/`podman run`
   are untested the same way `docker build` was before this switch. Worth a
   first sanity build before wiring it into anything automated.
+- **A real Neon connection has never been established from this project's
+  own build environment.** Not a credentials problem - a real Neon
+  connection string was provided during this build and this environment's
+  own network policy explicitly blocks raw-TCP database connections outbound
+  (confirmed against the environment's own proxy documentation, which lists
+  "raw-TCP databases" under "not supported through the proxy - report, do
+  not work around"; `psql` against the real host just hangs, no response).
+  The `DATABASE_URL` reshaping above (step 1.4) is correct against the
+  PostgreSQL JDBC driver's documented URL format, but has not been - and,
+  from this environment, cannot be - proven against a live connection.
+  Verify it the first time either locally (a normal machine has no such
+  restriction) or by watching Render's own deploy logs for the Flyway
+  migration to actually run on first boot.
