@@ -11,8 +11,16 @@
 # also accepts a literal `Dockerfile`, but this repo picked one name rather
 # than keeping both). Rootless by default under Podman, which pairs with the
 # distroless nonroot runtime stage below rather than fighting it.
+#
+# Every FROM is fully qualified with its registry host (docker.io/library/...,
+# gcr.io/...) rather than a bare image name - Docker defaults unqualified
+# names to Docker Hub, but Podman doesn't assume any registry unless one is
+# configured in registries.conf, and a default install often has none set.
+# An unqualified `FROM maven:...` fails outright on exactly that kind of
+# Podman install ("short-name did not resolve to an alias") - confirmed
+# against a real Podman install while testing this Containerfile.
 
-FROM maven:3.9-eclipse-temurin-17 AS build
+FROM docker.io/library/maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /build
 # Dependencies are resolved before the source is copied in, so a source-only
 # change doesn't invalidate this layer's cache on the next build.

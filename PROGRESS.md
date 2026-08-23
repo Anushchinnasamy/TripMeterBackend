@@ -586,3 +586,55 @@ by actually running the check rather than trusting it would pass.
 an actual Podman build, an actual Render deploy. All three need either a
 normal machine (no raw-TCP/container-runtime restrictions) or the live
 Render dashboard - both outside what this environment can reach.
+
+## Addendum — a real Podman build attempt, one real bug found
+
+Re-checked rather than assumed: this build environment doesn't ship Podman,
+but the package is available via `apt`, and nothing about installing and
+running it hit the same "not supported through the proxy" wall raw-TCP
+Postgres did (Podman itself is daemonless, no proxy involvement to run the
+binary) - so it was actually installed and a real `podman build -t
+trip-meter-backend .` was attempted against this repo's real `Containerfile`.
+
+**Found and fixed a real bug on the first attempt:** `FROM
+maven:3.9-eclipse-temurin-17` (unqualified, no registry host) failed
+outright - `short-name "maven:3.9-eclipse-temurin-17" did not resolve to an
+alias and no unqualified-search registries are defined`. Docker defaults an
+unqualified image name to Docker Hub; Podman doesn't assume any registry
+unless one is configured in `registries.conf`, and a default install (this
+one included) often has none set. This isn't a sandbox-specific quirk to
+special-case around - anyone building this `Containerfile` with a similarly
+default Podman install would hit the identical error. Fixed by fully
+qualifying every `FROM` with its registry host
+(`docker.io/library/maven:3.9-eclipse-temurin-17`; the runtime stage's
+`gcr.io/distroless/...` was already qualified), documented in the
+`Containerfile`'s own header comment.
+
+**After that fix, the build got further and hit this environment's own
+known network policy** - not a Podman problem, not a Containerfile
+problem: `production.cloudfront.docker.com` (Docker Hub's CDN, where the
+actual image layer bytes are hosted) returned a confirmed `403` policy
+denial (verified directly against the proxy's own failure log:
+`"gateway answered 403 to CONNECT (policy denial or upstream failure)"`).
+This is the exact same Docker Hub block flagged since Phase 0/1 for
+Testcontainers image pulls - now confirmed to apply identically whether
+the tool pulling is Docker, Podman, or Testcontainers, since it's a
+network-layer policy denial, not tool-specific. Per this environment's own
+proxy guidance ("do not retry organization policy denials... report them
+instead"), this was reported rather than worked around - no registry
+mirror substitution, no attempt to route around the block. **The build
+cannot complete from this environment**, full stop; it needs to run on a
+machine without this restriction, where it should now get past the point
+this one did and actually finish, given the registry-qualification fix.
+
+**Verification, honestly scoped:** the registry-qualification fix is
+proven correct (it's what got the build past its original failure point,
+onto the next real error, cleanly). The rest of the build - actually
+pulling and compiling inside the Maven stage, the distroless runtime stage,
+the final image running the app - remains unverified, because it cannot be
+verified from here. `docker.io/library/maven` and
+`gcr.io/distroless/java17-debian12` are both extremely widely-used,
+actively-maintained public images; there's no specific reason to expect
+either to fail once actually reachable, but "no specific reason to expect
+failure" is a different claim from "verified," and this addendum says
+exactly which one applies.
