@@ -519,3 +519,70 @@ build/Render deploy execution remains the next step, per the user's own
 stated plan (finish backend issues, then deploy, then live E2E).
 
 Progress: all identified backend gaps closed - ready for Podman deploy and live E2E testing.
+
+## Addendum — full application E2E verification (R2 skipped by the user's choice)
+
+Real Neon and Cloudflare R2 setup were started next, per the user's stated
+plan. Neon: a real connection string was provided; reshaping it for
+Spring/JDBC caught a real bug, documented in `docs/DEPLOYMENT.md` and its
+own addendum above. **A live Neon connection could not be established or
+verified from this project's build environment** - not a credentials
+problem, but this sandbox's own network policy, which explicitly blocks
+raw-TCP outbound database connections (confirmed against the environment's
+own proxy documentation: "raw-TCP databases" are listed under "not
+supported through the proxy - report, do not work around"; `psql` against
+the real host simply hung with no response). R2: the user evaluated the
+subscription/free-tier terms and decided not to provision it for this
+project - the app was already built from Phase 5 onward to degrade
+gracefully without it, so nothing needed to change in code for that choice.
+
+With both external dependencies either unreachable (Neon, from here) or
+deliberately skipped (R2), "E2E live verification" was scoped to what's
+actually possible from this environment: the full application, exercised
+through the real HTTP API, against this project's own real native
+Postgres and Redis (not mocks, not unit tests, not Testcontainers - the
+same native-service verification approach used throughout this entire
+build, run at full application scope for the first time). A single
+Python script (not committed - ad hoc verification tooling, same category
+as the LocalSandbox test files used at every earlier phase) registered 7
+riders (5 in Chennai, 1 in Bangalore on an EV, 1 throwaway), built real
+profiles and vehicles, logged 18 days of real shifts with realistic
+timing and odometer progression, and real fuel/charge entries, then
+exercised every major endpoint group against that real data:
+
+- Auth, profile, vehicles, platforms
+- Expenses, recurring expenses, fixed-cost allocation
+- Earnings dashboard/daily/range - real computed net figures
+- Mileage (petrol, tank-to-tank) and efficiency (EV) - both genuinely computed, not INSUFFICIENT_DATA
+- Maintenance rate
+- Monthly derived summary and growth (correctly NO_BASELINE on a first month)
+- EV breakeven projection - a real, non-degenerate breakevenMonths
+- City benchmark - the 5-rider Chennai cohort actually met k-anonymity and returned real percentiles, not INSUFFICIENT_COHORT
+- Fuel price suggested - correctly NOT_CONFIGURED (no vendor chosen, Phase 16)
+- Offline sync batch
+- The jobs endpoint (drained 96 real outbox entries with zero failures/dead-letters)
+- Full data export - real sections present
+- OTP request endpoint (shape/rate-limit only, no real SMS provider)
+- Step-up-gated account deletion, including the negative case (rejected
+  without step-up) and the post-deletion login block
+- Rate limiting - both the per-rider global bucket and the per-IP auth
+  bucket genuinely tripped under real sustained load, not simulated
+- Micrometer metrics live on `/actuator/prometheus`, OpenAPI docs reachable
+
+**55/55 checks passed** on the second run. The first run surfaced 2
+failures that both turned out to be bugs in the throwaway verification
+script, not the application: `DataExportResponse`'s real shape nests
+everything under a `sections` map rather than top-level fields the script
+assumed, and the script's own HTTP helper unconditionally tried to
+`json.loads()` every response body, which crashed on `/actuator/prometheus`
+returning plain-text Prometheus exposition format rather than JSON. Both
+fixed in the script; re-run against a freshly reset database came back
+clean. Worth naming plainly since it's exactly the kind of thing this
+project's own conventions exist to catch and report rather than paper
+over - a fabricated assumption about a response shape, caught immediately
+by actually running the check rather than trusting it would pass.
+
+**Still not verified, and can't be from here:** an actual Neon connection,
+an actual Podman build, an actual Render deploy. All three need either a
+normal machine (no raw-TCP/container-runtime restrictions) or the live
+Render dashboard - both outside what this environment can reach.
