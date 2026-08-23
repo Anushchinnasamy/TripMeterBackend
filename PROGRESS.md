@@ -638,3 +638,60 @@ actively-maintained public images; there's no specific reason to expect
 either to fail once actually reachable, but "no specific reason to expect
 failure" is a different claim from "verified," and this addendum says
 exactly which one applies.
+
+## Addendum — a real bug from the first actual Render deploy attempt
+
+The user built the image with the Podman fix above, deployed it to Render
+with real Neon `DATABASE_URL` and genuinely blank R2 vars (R2 skipped, per
+their own choice), and it crashed at startup:
+`UnsatisfiedDependencyException` cascading from `accountDeletionService`
+down through `documentService`/`r2StorageService` to `StorageConfig.s3Client`,
+root cause `java.lang.NullPointerException: Access key ID cannot be blank`
+from `AwsBasicCredentials.create`.
+
+**Real bug, and a real gap in this project's own "documents may not work,
+everything else does" contract.** `StorageConfig`'s own comment already
+claimed blank credentials configure cleanly ("No network call happens at
+bean creation - the SDK client is lazy") - true of the network behavior,
+false of the AWS SDK's own local argument validation, which rejects a
+blank access key/secret *before* any network call, at bean-construction
+time, which Spring performs eagerly during context refresh. This had never
+actually surfaced before because every profile that had ever booted this
+app until now - dev, test, and every earlier LocalSandbox check in this
+build - used non-blank *placeholder* strings for R2 config
+(`dev-placeholder-account`, `test-placeholder-key`, etc.), never a
+genuinely empty value. Skipping R2 entirely on Render, exactly as the user
+chose to, was the first time this app was ever actually started with blank
+R2 credentials - and it took the *entire application* down with it, not
+just document upload/download/delete, directly contradicting the project's
+own stated design.
+
+**Fixed** in `StorageConfig`: a blank account id/key/secret now substitutes
+a non-blank placeholder (`"r2-not-configured"`) purely to satisfy the AWS
+SDK's local validation - not a real credential, and no different from the
+dev/test placeholder strings that already worked. The very first real R2
+operation still fails cleanly (a real `S3Exception` from Cloudflare's
+own auth rejection, already caught by `R2StorageService` and turned into
+the same "Failed to store document" 500 every other R2 failure produces)
+- this doesn't make document storage work without real credentials, it
+only stops R2's *absence* from taking every other feature down with it.
+
+**Verified for real**, not just by re-reading the diff: reproduced the
+exact failure locally first (booted with `SPRING_PROFILES_ACTIVE=prod` and
+genuinely blank `R2_*` env vars against this environment's real native
+Postgres/Redis - confirmed the identical `AwsBasicCredentials`
+`NullPointerException` crash before touching the fix), applied the fix,
+rebooted with the identical blank-R2 configuration, confirmed the app now
+boots cleanly, then registered a real rider and confirmed every other
+feature works normally and a document upload attempt fails with a plain
+`500 INTERNAL_ERROR` (not a crash, not a hang) while the app itself stays
+healthy afterward. `StorageConfigTest` (new) locks this in - both blank and
+`null` credentials construct the `S3Client`/`S3Presigner` beans without
+throwing, and real-looking credentials still work exactly as before.
+
+**Why this matters beyond just this one bug:** it's the second real defect
+this deploy attempt has surfaced (after the Podman image-qualification fix)
+that no amount of re-reading the code would have caught - both needed an
+actual run against real conditions (a real Podman install, a real "R2
+genuinely unconfigured" deploy) to surface. Worth remembering next time
+something looks "obviously fine" from the diff alone.
