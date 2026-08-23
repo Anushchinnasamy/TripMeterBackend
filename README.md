@@ -49,14 +49,14 @@ flowchart TB
 
     PG[(PostgreSQL\nNeon)]
     REDIS[(Redis\nrate limits, step-up, fuel-price cache)]
-    R2[(Cloudflare R2\ndocuments)]
+    DISK[(Local disk\ndocuments)]
     PINGER["External pinger\n(GitHub Action / cron-job.org)"]
 
     FE -->|HTTPS + JWT| SEC --> Features
     RAW -->|writes facts| PG
     ENGINES -->|reads facts, computes,\nwrites daily_summary/city_benchmark| PG
     VEH --> PG
-    VEH -->|encrypted docs| R2
+    VEH -->|encrypted docs| DISK
     SEC -->|rate-limit counters, step-up window| REDIS
     JOBS -->|outbox poll, EMI sweep, reminders| PG
     PINGER -->|"POST /api/v1/jobs/run"| JOBS
@@ -121,9 +121,10 @@ path, not a confirmed one, until it's actually run once.
 ### Deploy
 
 See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) - Render (container-based) +
-Neon Postgres + Cloudflare R2. The `Containerfile`, `.containerignore`, and
-`render.yaml` in this repo are ready for that but deliberately not yet
-executed; that doc explains why and exactly what's left.
+Neon Postgres, with documents on local disk (see that doc's ephemeral-disk
+caveat). The `Containerfile`, `.containerignore`, and `render.yaml` in this
+repo are ready for that but deliberately not yet executed; that doc
+explains why and exactly what's left.
 
 ### Rotating the encryption key
 

@@ -83,7 +83,7 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
     @Test
     void uploadListUrlAndDeleteRoundTrip() throws Exception {
         when(storageService.presignedGet(anyString(), any(Duration.class)))
-                .thenReturn(new URL("https://example.r2.cloudflarestorage.com/fake-key?signature=abc"));
+                .thenReturn(new URL("http://localhost:8080/api/v1/files/local?key=fake-key&exp=0&sig=abc"));
         doNothing().when(storageService).upload(anyString(), any(byte[].class), anyString());
         doNothing().when(storageService).delete(anyString());
 
@@ -127,7 +127,7 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
     @Test
     void whenStorageDeleteFailsTheDatabaseRowSurvivesAndTheFailureIsSurfaced() throws Exception {
         doNothing().when(storageService).upload(anyString(), any(byte[].class), anyString());
-        doThrow(new BusinessException(ErrorCode.INTERNAL_ERROR, "R2 is unreachable"))
+        doThrow(new BusinessException(ErrorCode.INTERNAL_ERROR, "Storage backend is unreachable"))
                 .when(storageService).delete(anyString());
 
         HttpHeaders headers = registerAndAuthHeaders();

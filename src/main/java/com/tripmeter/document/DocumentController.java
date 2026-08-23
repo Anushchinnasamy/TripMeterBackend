@@ -42,7 +42,7 @@ public class DocumentController {
     }
 
     @Operation(summary = "Upload a document", description = "5MB max; only JPEG/PNG/PDF, validated by magic "
-            + "bytes not the declared content-type. Stored in Cloudflare R2, never on local disk or in Postgres. "
+            + "bytes not the declared content-type. Stored on local disk, never in Postgres. "
             + "issueDate/expiryDate drive the 30/15/7/1-day/expiry-day reminder schedule when set.")
     @ApiResponse(responseCode = "201", content = @Content(examples = @ExampleObject(value = """
             {"id":"3fa85f64-5717-4562-b3fc-2c963f66afa6","docType":"INSURANCE","title":"Two-wheeler insurance",\
@@ -62,15 +62,15 @@ public class DocumentController {
         return documentService.upload(riderId, vehicleId, docType, title, issueDate, expiryDate, file.getBytes(), file.getContentType());
     }
 
-    @Operation(summary = "Get a short-lived download URL", description = "A fresh 5-minute presigned R2 URL "
-            + "generated per request - documents are never served directly by this API.")
+    @Operation(summary = "Get a short-lived download URL", description = "A fresh 5-minute HMAC-signed URL "
+            + "generated per request - documents are never served directly by this authenticated API.")
     @GetMapping("/{documentId}/url")
     public DocumentUrlResponse getUrl(
             @CurrentRider UUID riderId, @PathVariable UUID documentId, HttpServletRequest request) {
         return documentService.getPresignedUrl(riderId, documentId, request.getRemoteAddr());
     }
 
-    @Operation(summary = "Delete a document", description = "Removes both the R2 object and the database row.")
+    @Operation(summary = "Delete a document", description = "Removes both the stored file and the database row.")
     @DeleteMapping("/{documentId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@CurrentRider UUID riderId, @PathVariable UUID documentId) {

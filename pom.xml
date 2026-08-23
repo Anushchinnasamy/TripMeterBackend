@@ -126,12 +126,6 @@
             <version>${resilience4j.version}</version>
         </dependency>
 
-        <!-- S3 SDK for R2 -->
-        <dependency>
-            <groupId>software.amazon.awssdk</groupId>
-            <artifactId>s3</artifactId>
-            <version>2.28.11</version>
-        </dependency>
 
         <!-- Micrometer -->
         <dependency>

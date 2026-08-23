@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p><b>Deletion scope decided and documented, not quoted:</b> this soft-deletes
  * the account (blocks login, revokes every refresh token), deletes every
- * uploaded document (both the R2 object and its row - the most sensitive
+ * uploaded document (both the stored file and its row - the most sensitive
  * category this app holds, with no independent retention need), and scrubs
  * directly-identifying PII from {@code rider_profile} (name, phone, DOB,
  * licence, location, blood group, avatar). It deliberately does *not* delete

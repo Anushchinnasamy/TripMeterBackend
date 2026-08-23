@@ -4,9 +4,11 @@ import java.net.URL;
 import java.time.Duration;
 
 /**
- * Document storage boundary (Cloudflare R2 via the S3-compatible SDK in
- * prod). Never Postgres, never the local filesystem - Render's free web
- * service disk is ephemeral and vanishes on every restart.
+ * Document storage boundary. Backed by {@link LocalDiskStorageService} -
+ * never Postgres. Local disk doesn't survive a redeploy on most free-tier
+ * hosts (e.g. Render's free web service disk is ephemeral); this interface
+ * exists specifically so that can be swapped for an object store again
+ * without touching any caller.
  */
 public interface StorageService {
 

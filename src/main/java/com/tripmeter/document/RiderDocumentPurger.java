@@ -4,7 +4,7 @@ import java.util.UUID;
 
 /**
  * The single door {@code rider}'s account-deletion flow uses to remove every
- * document a rider uploaded - both the R2 object and the DB row - without
+ * document a rider uploaded - both the stored file and the DB row - without
  * importing {@link RiderDocument} or {@code StorageService} directly. Same
  * cross-feature pattern as {@code expense.EmiExpenseRecorder}, just for a
  * write instead of a read.

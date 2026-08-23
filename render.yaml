@@ -1,6 +1,12 @@
 # Render Blueprint - see docs/DEPLOYMENT.md for the manual steps this still
-# leaves (Neon Postgres and Cloudflare R2 are both external, unprovisioned
-# here) and for how to fill in every `sync: false` value below.
+# leaves (Neon Postgres is external, unprovisioned here) and for how to fill
+# in every `sync: false` value below.
+#
+# Document storage is local disk (LocalDiskStorageService), not a cloud
+# bucket - fine for a single instance, but Render's free-tier web service
+# disk is ephemeral (wiped on restart/redeploy). Upgrade to a paid plan with
+# a persistent disk, or swap StorageService back to an object-store-backed
+# implementation, if uploaded documents need to survive that.
 #
 # Not applied yet - per the project's own constraint (built and iterated on
 # from a mobile device; a real container build/push needs a proper machine),
@@ -46,14 +52,10 @@ services:
         sync: false
       - key: CORS_ALLOWED_ORIGINS
         sync: false
-      # Cloudflare R2 - external, set up at dash.cloudflare.com first.
-      - key: R2_ACCOUNT_ID
-        sync: false
-      - key: R2_ACCESS_KEY
-        sync: false
-      - key: R2_SECRET_KEY
-        sync: false
-      - key: R2_BUCKET
+      # This service's own onrender.com URL, known only once Render assigns
+      # it - used to build signed document-download links. Update after the
+      # first deploy (Render shows the assigned URL on the service page).
+      - key: PUBLIC_BASE_URL
         sync: false
       # No fuel-price vendor is chosen yet (Phase 16) - leave both blank
       # until one is; HttpFuelPriceProvider degrades to its cache either way.

@@ -695,3 +695,159 @@ that no amount of re-reading the code would have caught - both needed an
 actual run against real conditions (a real Podman install, a real "R2
 genuinely unconfigured" deploy) to surface. Worth remembering next time
 something looks "obviously fine" from the diff alone.
+
+## Addendum — first full live verification, then Cloudflare R2 removed entirely
+
+Run from a real Windows machine (Podman machine, native Postgres 18, native
+Redis all actually installed and running) rather than the earlier build
+sandbox - the first environment in this project's history able to attempt
+live verification instead of just preparing for it.
+
+**Testcontainers, for real, for the first time.** Podman-machine's API is
+reachable from Windows via its named pipe
+(`npipe:////./pipe/podman-machine-default`) once a stale
+`~/.testcontainers.properties` (left over from an unrelated prior Docker
+Desktop setup, pinning the wrong strategy) was cleared. Image pulls and
+container starts work. Published container ports, however, do not reach
+Windows localhost on this machine - confirmed with a plain manual
+`podman run -p`, independent of Java/Testcontainers entirely: rootful
+Podman's netavark backend uses NAT rules rather than a listening proxy, so
+WSL's own auto port-relay has nothing to discover. This is a Podman-on-
+Windows networking gap, not anything wrong with this project's
+`Containerfile` or test suite. Fell back to this project's own
+long-established pattern instead: point `AbstractIntegrationTest` at native
+Postgres/Redis temporarily, run the real suite, then restore the committed
+Testcontainers version unchanged - exactly the "LocalSandbox" approach used
+at nearly every earlier phase, just exercised at full-suite scope for the
+first time. Result: **all 22 integration test classes, 92 tests, pass** -
+the first time this project's complete committed suite (147 unit + 92
+integration = 239 tests) has ever actually executed end-to-end. No
+application bugs found.
+
+**A real Podman build, completed.** `podman build -t trip-meter-backend .`
+finished cleanly (312 MB final image) - the first time this project's
+`Containerfile` has built to completion anywhere; every earlier attempt was
+blocked by the build sandbox's Docker Hub egress policy.
+
+**A real live E2E run, with one self-inflicted false alarm.** Booted the app
+(dev profile) against native Postgres/Redis and ran the (until-now
+uncommitted) `e2e_verify.py`: 54/55 on the first pass. The one failure -
+`fuel-price/suggested` returning a `CACHED` Tamil Nadu price instead of
+`NOT_CONFIGURED`/`INSUFFICIENT_DATA` - traced back to leftover `LIVE`-sourced
+rows the just-run `FuelPriceIntegrationTest` had written into this same
+persistent database (its normal Testcontainers run gets a disposable
+database; redirecting it to native Postgres for the verification above
+didn't). Confirmed by testing a fresh rider in an uncontaminated state
+(Karnataka), which correctly returned `INSUFFICIENT_DATA` - the application
+behavior was correct throughout; the "failure" was purely an artifact of
+reusing one persistent database across two different verification passes.
+
+## Addendum — Cloudflare R2 removed, replaced with local disk storage
+
+User decision: stop carrying an R2 dependency at all (rather than continuing
+to leave it unconfigured-but-supported) and replace document storage with
+local disk. `document.StorageService` existing as a real interface
+(Phase 5's own reasoning: "so this boundary can be swapped for a test
+double") is exactly what made this a contained swap rather than a
+rearchitecture.
+
+**Removed:** `R2StorageService`, `config.StorageConfig` (the S3Client/
+S3Presigner beans and their blank-credential-placeholder handling from the
+"real bug from the first actual Render deploy attempt" addendum above -
+moot once there's no AWS SDK client to construct), `StorageConfigTest`, the
+`software.amazon.awssdk:s3` Maven dependency, every `R2_*` env var
+(`.env.example`, `render.yaml`, `docs/DEPLOYMENT.md`, `README.md`).
+
+**Added:**
+- `document.LocalDocumentStore`: the actual disk I/O and HMAC-SHA256
+  URL-signing engine, under `tripmeter.storage.local-dir`
+  (`STORAGE_LOCAL_DIR`, default `./data/documents`). Deliberately **not**
+  itself a `StorageService` implementation - see the next point for why
+  that split matters.
+- `document.LocalDiskStorageService implements StorageService`: a thin
+  adapter delegating to `LocalDocumentStore`, translating `IOException`
+  into the same `BusinessException`s `R2StorageService` used to throw so no
+  caller (`DocumentService`, `AccountDeletionService` via
+  `RiderDocumentPurger`) needed to change.
+- `document.LocalFileController` (`GET /api/v1/files/local`, `permitAll` in
+  `SecurityConfig`): the hand-rolled equivalent of an S3/R2 presigned URL -
+  verifies an HMAC signature + expiry (`tripmeter.storage.signing-key`,
+  defaults to reusing the JWT secret rather than requiring a dedicated env
+  var) before streaming bytes back, since local disk has no native
+  presigned-URL primitive to call into.
+- `PUBLIC_BASE_URL` config: needed to build an absolute signed-download URL:
+  the app doesn't otherwise know its own externally-reachable address.
+
+**A real bug caught by the integration suite, not by inspection:** the
+first version had `LocalFileController` depend on the concrete
+`LocalDiskStorageService` directly. `DocumentIntegrationTest` and
+`AccountDeletionIntegrationTest` both `@MockBean StorageService` (this
+project's established pattern for the storage boundary, per Phase 5) -
+which replaces *every* bean assignable to that interface, including
+`LocalDiskStorageService` itself, leaving `LocalFileController`'s
+constructor with nothing to bind to and failing the whole application
+context (`NoSuchBeanDefinitionException`, both integration test classes
+red). Fixed by extracting `LocalDocumentStore` as a separate bean that does
+**not** implement `StorageService`, and having `LocalFileController` depend
+on that instead - mocking the interface can no longer remove the piece the
+controller needs. Caught only because the full integration suite was
+actually run end-to-end against real Postgres/Redis (see the addendum
+above); a narrower manual smoke test would likely have missed it, since
+`DocumentIntegrationTest` is exactly the kind of test that exposes this
+class of wiring bug and a hand-run `curl` check wouldn't have exercised the
+`@MockBean` path at all.
+
+**The real tradeoff, stated plainly, not glossed over:** local disk is not
+durable across restarts on most free-tier hosts - Render's free web service
+disk is ephemeral, wiped on every restart/redeploy. Documented in
+`docs/DEPLOYMENT.md`'s deploy guide as a real, live tradeoff (accept it,
+upgrade to a persistent-disk plan, or swap `StorageService` back to an
+object store later), not hidden in a code comment only.
+
+**Verified for real, not just re-read:** full unit suite (156 tests, 3 new
+for `LocalDocumentStore`/`LocalDiskStorageService`'s delegation and
+blank-signing-key handling) and full integration suite (92 tests, including
+the two that caught the wiring bug above) both pass against native
+Postgres/Redis. Beyond the automated suite: booted the real app, registered
+a real rider, uploaded a real PNG through the real multipart endpoint,
+fetched it back through the real signed URL with **no auth header** (the
+same way a real client would, proving the `permitAll` + signature-check
+path actually works end-to-end, not just in a test double), confirmed the
+served `Content-Type` and image validity, deleted it, and confirmed the
+same signed URL then 404s instead of erroring. The only byte-level
+difference between the uploaded and downloaded file is the pre-existing,
+documented `ExifStripper` decode/re-encode (Phase 5) - not a regression
+introduced here.
+
+**Departures from CLAUDE.md:** none beyond the user's own explicit
+instruction to remove R2. The local-disk tradeoff and the choice to reuse
+the JWT secret as the signing-key default (rather than requiring a new env
+var) are both implementation decisions within that instruction, documented
+above and in the relevant classes' own Javadoc.
+
+## Addendum — live Neon connection finally verified
+
+The one gap `docs/DEPLOYMENT.md` had flagged since the very first deploy
+prep as unverifiable from the build sandbox (raw-TCP database connections
+blocked outbound there) - resolved from this machine, which has no such
+restriction.
+
+**Confirmed, not assumed:** `psql` against the real Neon pooled connection
+string succeeds (`PostgreSQL 18.6`). The documented `DATABASE_URL` reshaping
+(libpq `user:pass@host` form → JDBC `?user=&password=` query-param form,
+dropping the libpq-only `channel_binding` parameter) is correct - booted the
+real app with `SPRING_PROFILES_ACTIVE=prod` against the reshaped URL and it
+came up clean. Flyway reported schema version 5 already fully applied with
+nothing to migrate - this is the same Neon database the "real bug from the
+first actual Render deploy attempt" addendum above already migrated and
+exercised (7 real riders, 7 real vehicles already present, consistent with
+that attempt's own testing) - not a fresh database, and not a discrepancy.
+A fresh `POST /api/v1/auth/register` through this live-Neon-backed boot
+succeeded (`201`, real JWT pair), confirming the full write path - Hikari
+pool, Flyway-migrated schema, JWT signing - works end-to-end against the
+real production database, not just against this machine's local Postgres.
+
+**Deferred, unchanged by this addendum:** a live Render deploy of *this*
+build (the deploy that already happened used an earlier commit, before the
+R2 removal above) and the fuel-price vendor decision - the user's own
+explicit choice, for now, is to leave it unconfigured.

@@ -1,9 +1,10 @@
 # Deployment (Render)
 
 This project is prepared to deploy to [Render](https://render.com) as a
-container-based web service, backed by an external Neon Postgres database
-and Cloudflare R2 for document storage, with Redis provided by Render's own
-managed Key Value service.
+container-based web service, backed by an external Neon Postgres database,
+with Redis provided by Render's own managed Key Value service. Document
+storage is local disk (`LocalDiskStorageService`), not a cloud bucket - see
+the caveat in step 2 below.
 
 **Local container tooling is [Podman](https://podman.io), not Docker
 Desktop** - a deliberate choice, not just an avoidance of Docker Desktop
@@ -54,19 +55,30 @@ actually trigger the first deploy.
    migrations automatically against this database on the app's first boot -
    no manual schema setup needed.
 
-## 2. Provision Cloudflare R2
+## 2. Document storage (local disk, no external account needed)
 
-1. Create an R2 bucket at [dash.cloudflare.com](https://dash.cloudflare.com)
-   (R2 → Create bucket).
-2. Create an R2 API token scoped to just that bucket (Manage R2 API Tokens
-   → Create API Token), with read+write permission.
-3. Note down, from the token creation screen: the Account ID, the Access
-   Key ID, and the Secret Access Key. These map directly to `R2_ACCOUNT_ID`,
-   `R2_ACCESS_KEY`, and `R2_SECRET_KEY`. `R2_BUCKET` is the bucket name from
-   step 1.
-4. This is the same R2 setup Phase 5 (Documents) deferred live verification
-   of for the same mobile-environment reason - `StorageConfig`'s R2 client
-   is already written and only needs these four values to become live.
+`LocalDiskStorageService` writes uploaded documents under
+`STORAGE_LOCAL_DIR` (default `./data/documents`) and serves them back
+through a hand-rolled signed URL (`GET /api/v1/files/local`, HMAC-signed,
+5-minute expiry) rather than a cloud object store's presigned URL. Nothing
+to provision - it works as soon as the container boots.
+
+**The real tradeoff: Render's free-tier web service disk is ephemeral.**
+Anything written to it is gone on the next restart or redeploy (Render
+free tier has no persistent volume). That means uploaded documents won't
+survive a redeploy on the free plan. Options, in order of effort:
+- Accept it for now - everything else in the app is unaffected, and this
+  only costs previously-uploaded documents, not any other feature.
+- Upgrade to a Render plan with a persistent disk and mount it at
+  `STORAGE_LOCAL_DIR`.
+- Swap `StorageService` back to an object-store-backed implementation
+  (the interface exists specifically so this is a one-class change, not a
+  rearchitecture) if documents need to outlive redeploys on the free plan.
+
+Set `PUBLIC_BASE_URL` (step 3 below) to this service's real `onrender.com`
+URL once Render assigns one - it's what signed download links are built
+from, so a wrong value here means download links point at the wrong host,
+not a broken upload.
 
 ## 3. Deploy the Render Blueprint
 
@@ -91,8 +103,9 @@ actually trigger the first deploy.
    - `CORS_ALLOWED_ORIGINS`: the deployed frontend's origin(s), comma
      separated, once the frontend has a URL. Leave as `http://localhost:3000`
      (the app's own default) until then if deploying the backend alone first.
-   - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY`, `R2_SECRET_KEY`, `R2_BUCKET`: from
-     step 2.
+   - `PUBLIC_BASE_URL`: leave as the placeholder for the first deploy - Render
+     only assigns the real `onrender.com` URL once the service exists. Come
+     back and set it for real afterward (see step 2's caveat).
    - `DATABASE_URL`: from step 1.
 4. `REDIS_URL` is *not* prompted for - `render.yaml` wires it automatically
    from the `trip-meter-redis` service's own connection string via
@@ -158,11 +171,11 @@ anything else with `401`.
 
 ## Known gaps at deploy time
 
-- R2 and the fuel-price provider are both external systems this project
-  has never verified live against, for the same reason (no credentials/no
-  vendor chosen while building on mobile) - see Phase 5's and Phase 16's
-  entries in `PROGRESS.md`. Both degrade safely when unconfigured; neither
-  blocks a deploy.
+- The fuel-price provider is an external system this project has never
+  verified live against - no vendor chosen yet, see Phase 16's entry in
+  `PROGRESS.md`. Degrades safely when unconfigured; doesn't block a deploy.
+- Document storage is local disk, not R2 - see step 2's ephemeral-disk
+  caveat above if documents need to survive a redeploy on the free plan.
 - Render's Blueprint schema (`render.yaml`'s `type`, `runtime`,
   `fromService`, `keyvalue` fields) was written against Render's public
   docs but has never been validated against a live Render account from
@@ -177,16 +190,12 @@ anything else with `401`.
   constraint that blocked Docker before it) - `podman build`/`podman run`
   are untested the same way `docker build` was before this switch. Worth a
   first sanity build before wiring it into anything automated.
-- **A real Neon connection has never been established from this project's
-  own build environment.** Not a credentials problem - a real Neon
-  connection string was provided during this build and this environment's
-  own network policy explicitly blocks raw-TCP database connections outbound
-  (confirmed against the environment's own proxy documentation, which lists
-  "raw-TCP databases" under "not supported through the proxy - report, do
-  not work around"; `psql` against the real host just hangs, no response).
-  The `DATABASE_URL` reshaping above (step 1.4) is correct against the
-  PostgreSQL JDBC driver's documented URL format, but has not been - and,
-  from this environment, cannot be - proven against a live connection.
-  Verify it the first time either locally (a normal machine has no such
-  restriction) or by watching Render's own deploy logs for the Flyway
-  migration to actually run on first boot.
+- **Resolved:** a live Neon connection was established and the `DATABASE_URL`
+  reshaping in step 1.4 is confirmed correct - not just against the driver's
+  documented format, but against the real database this project's own real
+  Render deploy attempt already migrated (Flyway found schema version 5
+  already applied, 7 real riders/vehicles already present from that earlier
+  attempt) and a fresh write (`POST /api/v1/auth/register`) through the app
+  booted with `SPRING_PROFILES_ACTIVE=prod` against it succeeded cleanly.
+  The only earlier blocker was this project's build sandbox blocking raw-TCP
+  database connections outbound - a normal machine has no such restriction.

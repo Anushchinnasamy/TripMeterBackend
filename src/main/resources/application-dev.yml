@@ -27,10 +27,5 @@ tripmeter:
     secret: ${JWT_SECRET:ZGV2LW9ubHktc2VjcmV0LWtleS1kby1ub3QtdXNlLWluLXByb2QtZW52aXJvbm1lbnQtMTIzNDU2Nzg=}
   jobs:
     token: ${JOB_RUNNER_TOKEN:dev-job-runner-token}
-  # No real bucket in dev by default - document upload/download/delete will fail
-  # until you set these to a real R2 bucket's credentials.
-  r2:
-    account-id: ${R2_ACCOUNT_ID:dev-placeholder-account}
-    access-key: ${R2_ACCESS_KEY:dev-placeholder-key}
-    secret-key: ${R2_SECRET_KEY:dev-placeholder-secret}
-    bucket: ${R2_BUCKET:tripmeter-dev}
+  # Documents land under ./data/documents by default (base application.yml) -
+  # a real local folder, works out of the box, nothing to configure.

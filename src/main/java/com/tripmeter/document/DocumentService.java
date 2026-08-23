@@ -90,7 +90,7 @@ public class DocumentService implements RiderDocumentPurger {
     @Transactional
     public void delete(UUID riderId, UUID documentId) {
         RiderDocument document = findOwned(riderId, documentId);
-        // R2 deletion happens first and un-caught: if it throws, this method exits
+        // Storage deletion happens first and un-caught: if it throws, this method exits
         // here and the DB row is untouched, so the document stays listed and nothing
         // is silently orphaned. Only delete the DB row once the object is actually gone.
         storageService.delete(document.getStorageKey());
