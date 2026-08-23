@@ -4,5 +4,5 @@ target/
 *.iml
 .vscode/
 *.log
-docker-compose.yml
+compose.yaml
 PROGRESS.md

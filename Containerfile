@@ -3,6 +3,14 @@
 # shell, no package manager, no build tooling in the final image. That
 # matters twice over here: less attack surface for a public-internet-facing
 # service, and a smaller image on Render's free tier.
+#
+# Built and run with Podman, not Docker Desktop - `podman build -t
+# trip-meter-backend .` / `podman run --rm -p 8080:8080 trip-meter-backend`.
+# Standard Dockerfile syntax throughout, so it needs nothing Podman-specific;
+# named Containerfile because that's Podman's own default search name (it
+# also accepts a literal `Dockerfile`, but this repo picked one name rather
+# than keeping both). Rootless by default under Podman, which pairs with the
+# distroless nonroot runtime stage below rather than fighting it.
 
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /build

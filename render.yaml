@@ -3,18 +3,26 @@
 # here) and for how to fill in every `sync: false` value below.
 #
 # Not applied yet - per the project's own constraint (built and iterated on
-# from a mobile device; Docker builds/pushes need a proper machine), this
-# file is prepared and reviewed but the actual Render deploy is deferred
-# until that's available. Render's Blueprint schema is this file's one
-# external contract that couldn't be verified against a live Render account
-# from this environment - worth a quick re-check against
+# from a mobile device; a real container build/push needs a proper machine),
+# this file is prepared and reviewed but the actual Render deploy is
+# deferred until that's available. Render's Blueprint schema is this file's
+# one external contract that couldn't be verified against a live Render
+# account from this environment - worth a quick re-check against
 # https://render.com/docs/blueprint-spec when actually deploying.
+#
+# Local builds/runs use Podman, not Docker Desktop (see the Containerfile
+# and README) - that's a local-tooling choice and doesn't change anything
+# here. `runtime: docker` below is Render's own Blueprint field name for
+# "build from a Dockerfile-syntax file server-side"; Render does its own
+# build on its own infrastructure regardless of what tool authored or
+# tested the file locally, and its schema has no separate "podman" runtime
+# to opt into as far as could be checked without a live account.
 
 services:
   - type: web
     name: trip-meter-backend
     runtime: docker
-    dockerfilePath: ./Dockerfile
+    dockerfilePath: ./Containerfile
     plan: free
     region: singapore
     healthCheckPath: /actuator/health

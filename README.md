@@ -65,14 +65,20 @@ flowchart TB
 
 ## Run it locally
 
-Requires Java 17, Maven, and Docker (for local Postgres/Redis only - the
-app itself runs directly on the host, not in a container, during
-development).
+Requires Java 17, Maven, and [Podman](https://podman.io) (for local
+Postgres/Redis only - the app itself runs directly on the host, not in a
+container, during development). Podman rather than Docker Desktop -
+daemonless and rootless, which fits a project built and iterated on from a
+mobile device.
 
 ```bash
-docker compose up -d          # local Postgres + Redis
+podman compose up -d          # local Postgres + Redis (compose.yaml)
 mvn spring-boot:run           # spring.profiles.active=dev by default
 ```
+
+If `podman compose` isn't available on your Podman version, the standalone
+[`podman-compose`](https://github.com/containers/podman-compose) tool reads
+the same `compose.yaml` file identically.
 
 Listens on `:8080`. API docs at `/swagger-ui.html` (paste an access token
 into the "Authorize" button to try authenticated endpoints from the UI),
@@ -97,10 +103,20 @@ mvn test -Dtest='!*IntegrationTest'   # fast unit suite, no external services
 mvn verify                            # full suite, needs local Postgres/Redis (Testcontainers)
 ```
 
+Testcontainers talks to whatever's at `DOCKER_HOST` (or the default
+Docker-compatible socket) - Podman exposes a Docker-compatible API via
+`podman machine` (macOS/Windows) or `systemctl --user enable --now
+podman.socket` (Linux), pointed at with `export
+DOCKER_HOST=unix://$(podman machine inspect --format
+'{{.ConnectionInfo.PodmanSocket.Path}}')` or the Linux equivalent. Not
+verified in this project's own build environment - no container socket of
+either kind has been available there - so treat this as the documented
+path, not a confirmed one, until it's actually run once.
+
 ### Deploy
 
-See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) - Render (Docker) + Neon
-Postgres + Cloudflare R2. The `Dockerfile`, `.dockerignore`, and
+See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) - Render (container-based) +
+Neon Postgres + Cloudflare R2. The `Containerfile`, `.containerignore`, and
 `render.yaml` in this repo are ready for that but deliberately not yet
 executed; that doc explains why and exactly what's left.
 

@@ -373,3 +373,55 @@ Progress: Phase 18/19 complete (95%)
 **Departures from CLAUDE.md:** the benchmark k-anonymity floor of 5 (not the 10 this document's own spec later turned out to name) was already an established Phase 15 decision, restated here in the README rather than silently reverted - changing production behavior to match a number discovered only while writing documentation would be exactly the kind of unrequested scope creep this project's own conventions warn against. Everything else in this phase - rate-limit thresholds, log format, metric names, distroless base image, seed-data shape - was either named explicitly by this phase's own requirements or a small, documented implementation choice within them.
 
 Progress: Phase 19/19 complete (100%) - all 20 phases of the original build plan are now done.
+
+## Addendum — switched local/deploy container tooling to Podman
+
+Requested after Phase 19: replace Docker (Desktop and CLI) with
+[Podman](https://podman.io) as this project's container tool, for both local
+development and the eventual Render deploy build. Podman is daemonless and
+rootless - a better fit than a background Docker daemon for a project built
+and iterated on from a mobile device, consistent with why Docker Desktop was
+avoided from the start.
+
+**Changed:**
+- `Dockerfile` → `Containerfile` (`git mv`, history preserved) - Podman's own
+  default search name; the file's contents are unchanged standard Dockerfile
+  syntax, so nothing about the multi-stage build, the distroless runtime
+  stage, or the JVM flags needed to change, only the name and its own header
+  comment (now explains the Podman build/run commands and notes this is
+  rootless-by-default, pairing naturally with the distroless nonroot stage).
+- `.dockerignore` → `.containerignore` (`git mv`), and `docker-compose.yml` →
+  `compose.yaml` (`git mv`) - the modern, tool-neutral Compose Spec filename
+  that `podman compose` (or the standalone `podman-compose` tool, for older
+  Podman versions) reads identically to `docker-compose.yml`. The compose
+  file's own content needed no changes - it was already plain Compose Spec
+  syntax with no Docker-specific keys.
+- `render.yaml`: `dockerfilePath` now points at `./Containerfile`.
+  `runtime: docker` is left as-is and explained in a comment - that's
+  Render's own Blueprint field name for "build from a Dockerfile-syntax file
+  server-side," a platform-level designation independent of what tool
+  authored or tests the file locally. Render's Blueprint schema has no
+  separate "podman" runtime documented anywhere checkable from this
+  environment, so nothing was guessed there.
+- `README.md` and `docs/DEPLOYMENT.md`: every local-tooling instruction now
+  reads `podman`/`podman compose` instead of `docker`/`docker compose`,
+  including a note that `mvn verify`'s Testcontainers suite talks to whatever
+  Docker-compatible socket `DOCKER_HOST` points at, which Podman can expose
+  (`podman machine` on macOS/Windows, `podman.socket` on Linux) - documented
+  as the expected path, explicitly flagged as unverified in this environment
+  rather than claimed as tested.
+
+**Not verified, flagged rather than assumed:** Podman itself isn't
+installed/runnable in this build sandbox either (no container socket
+available, the same constraint that blocked Docker before it) - so
+`podman build`/`podman run`/`podman compose` are exactly as untested here as
+`docker build` was before this switch. This is a tooling-name change plus
+the accompanying doc updates, not a claim that a container has actually been
+built with Podman anywhere. The first real build/run - and the first check
+of whether Testcontainers actually talks to a Podman socket cleanly - still
+needs to happen on a proper machine, per `docs/DEPLOYMENT.md`.
+
+**Departures from CLAUDE.md:** the original spec's Stack section doesn't
+name a container CLI at all (only "Docker" implicitly via the Deployment
+section's `Dockerfile` references) - this substitution is a direct,
+explicit user instruction, not an inferred design decision.

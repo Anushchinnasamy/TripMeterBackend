@@ -1,18 +1,29 @@
 # Deployment (Render)
 
 This project is prepared to deploy to [Render](https://render.com) as a
-Docker web service, backed by an external Neon Postgres database and
-Cloudflare R2 for document storage, with Redis provided by Render's own
+container-based web service, backed by an external Neon Postgres database
+and Cloudflare R2 for document storage, with Redis provided by Render's own
 managed Key Value service.
 
-**Nothing in this guide has been executed yet.** The Dockerfile,
-`.dockerignore`, and `render.yaml` in this repo were authored and reviewed,
-but the actual `docker build` and Render deploy are deliberately deferred -
-this project has so far been built and iterated on from a mobile device,
-and a real Docker build/push needs a proper machine. Run through this guide
-once one is available. Everything below is the manual setup Render's
-Blueprint (`render.yaml`) can't do for you, plus how to actually trigger
-the first deploy.
+**Local container tooling is [Podman](https://podman.io), not Docker
+Desktop** - a deliberate choice, not just an avoidance of Docker Desktop
+specifically: Podman is daemonless and rootless, which fits a project
+that's been built and iterated on from a mobile device far better than a
+background daemon would. `Containerfile` (Podman's own default name -
+standard Dockerfile syntax, nothing Podman-specific in it) builds and runs
+identically with `podman build`/`podman run`. This only affects *local*
+building and running - Render still does its own container build
+server-side regardless of what tool authored or tested the file locally
+(see the note in `render.yaml` itself).
+
+**Nothing in this guide has been executed yet.** `Containerfile`,
+`.containerignore`, and `render.yaml` in this repo were authored and
+reviewed, but the actual `podman build` and Render deploy are deliberately
+deferred - this project has so far been built and iterated on from a
+mobile device, and a real container build/push needs a proper machine. Run
+through this guide once one is available. Everything below is the manual
+setup Render's Blueprint (`render.yaml`) can't do for you, plus how to
+actually trigger the first deploy.
 
 ## 1. Provision Neon Postgres
 
@@ -75,10 +86,19 @@ the first deploy.
    (Phase 16's own deferred item). `HttpFuelPriceProvider` degrades cleanly
    to its cache/`INSUFFICIENT_DATA` fallback with these unset; fill them in
    later once a vendor is picked, no redeploy-time code change needed.
-6. Approve the Blueprint. Render builds the Docker image from this repo's
-   `Dockerfile` and deploys it. First boot runs Flyway against the fresh
-   Neon database, then the app becomes reachable and `/actuator/health`
-   (the configured `healthCheckPath`) should return healthy.
+6. Approve the Blueprint. Render builds the container image from this
+   repo's `Containerfile` on its own infrastructure (server-side - nothing
+   about Podman vs. Docker locally matters to Render's own build step) and
+   deploys it. First boot runs Flyway against the fresh Neon database, then
+   the app becomes reachable and `/actuator/health` (the configured
+   `healthCheckPath`) should return healthy.
+
+   To build and smoke-test the image locally first, once on a proper
+   machine: `podman build -t trip-meter-backend .` then
+   `podman run --rm -p 8080:8080 --env-file .env.local trip-meter-backend`
+   (an `.env.local` with the same vars Render needs, pointed at a real
+   `DATABASE_URL`/`REDIS_URL` - Neon and a local Redis both work fine for
+   this).
 
 ## 4. Wire an external cron pinger
 
@@ -136,3 +156,8 @@ anything else with `401`.
 - The free-tier Render web service and free-tier `keyvalue` service both
   sleep/evict under Render's own free-tier policies - fine for
   development/demo use, but worth upgrading before any real usage.
+- Podman itself hasn't been runnable in the sandbox this project has been
+  built in either (no container daemon/socket available there, same
+  constraint that blocked Docker before it) - `podman build`/`podman run`
+  are untested the same way `docker build` was before this switch. Worth a
+  first sanity build before wiring it into anything automated.
