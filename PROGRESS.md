@@ -425,3 +425,97 @@ needs to happen on a proper machine, per `docs/DEPLOYMENT.md`.
 name a container CLI at all (only "Docker" implicitly via the Deployment
 section's `Dockerfile` references) - this substitution is a direct,
 explicit user instruction, not an inferred design decision.
+
+## Addendum — closing the real gaps flagged as pending
+
+Requested as "complete all the opening issues" before moving to a Podman
+deploy and live E2E testing. Four items, each a genuine gap (not a
+deliberately-deferred external dependency like R2 credentials or the
+fuel-price vendor, which still need the user's own accounts and stay
+flagged as such):
+
+**Real email sending for document reminders.** `document.DocumentReminderService`
+previously only logged a reminder and marked `reminder_sent_at` - the
+class's own comment already admitted this ("never claim a reminder was
+emailed when it wasn't"). Built `common.email.EmailSender` (interface,
+same shape as `fuel.FuelPriceProvider`) and `ResendEmailSender` (Resend
+over Brevo - a single authenticated JSON POST, no separate sender-verification
+flow to model), resilience4j-wrapped like every other external call in this
+project, degrading to `NOT_CONFIGURED` when `MAIL_API_KEY` is blank (same
+placeholder-until-configured shape as R2 and the fuel-price provider).
+`DocumentReminderService` now only advances `reminder_sent_at` on `SENT` or
+`NOT_CONFIGURED` - a `FAILED` send (provider reachable but erroring) leaves
+the window uncovered so the next job run retries it, rather than losing the
+reminder silently. Needed a new `RiderProfileQueryService.getEmail` (the
+`document` package can't reach into `rider`'s entities directly). Tests:
+`ResendEmailSenderTest` against a `MockRestServiceServer`-bound `RestClient`
+(request shape, headers, the NOT_CONFIGURED short-circuit before any HTTP
+call) and three new `DocumentReminderServiceTest` cases for the
+NOT_CONFIGURED/FAILED/real-address-resolution behavior. Confirmed live
+against a running instance (app boots cleanly with the new beans wired;
+`/api/v1/jobs/run` runs the reminder pass without error).
+
+**Encryption key rotation.** The spec asked for this to be written into the
+README before it's needed; it wasn't. Extracted the AES-GCM primitive out
+of `EncryptedStringConverter` into `common.crypto.AesGcmCipher` (parameterized
+by an explicit key, a pure refactor - `EncryptedStringConverter` now just
+delegates to it using the live `EncryptionKeyHolder` key, same behavior),
+then built `common.crypto.tools.RotateEncryptionKeyTool` - a plain `main()`
+class, not a Spring bean, not on any startup/endpoint/job path - that
+re-encrypts all six encrypted columns from an old key to a new one over a
+direct JDBC connection (not through Hibernate, which only ever holds one
+key at a time). Defaults to dry-run. Documented in `docs/KEY_ROTATION.md`,
+linked from the README. **Actually exercised end-to-end against this
+project's real local Postgres**, not just written and hoped correct: created
+a real rider profile and vehicle under a generated key, ran the tool
+dry-run then live, rebooted the app under the new key and confirmed every
+field decrypted (a GET that would otherwise throw `AEADBadTagException`
+succeeded cleanly), then rebooted under the *old* key as a negative check
+and confirmed it now fails exactly as the doc warns. That run caught one
+real bug the doc-only version would have shipped with silently: the tool
+originally assumed every encrypted table's primary key column is `id`, true
+for five of six tables but not `rider_profile` (`rider_id` - it *is* the
+rider, one row per rider). Tests: `AesGcmCipherTest` (round-trip, wrong-key
+failure, IV uniqueness, key-length validation).
+
+**GitHub Actions CI.** No `.github/` directory existed at all. Added
+`.github/workflows/ci.yml` running the full `mvn verify` suite (unit +
+Testcontainers integration tests) on every push/PR, using GitHub-hosted
+runners' preinstalled Podman as the Testcontainers backend (`DOCKER_HOST`
+pointed at a Podman socket, `TESTCONTAINERS_RYUK_DISABLED=true` per
+Testcontainers' own documented Podman workaround) rather than Docker - the
+same tooling choice as the rest of this project, for the same reason.
+**Not verified by an actual run** - this environment has no GitHub Actions
+access to test the workflow against; flagged in the workflow file's own
+header comment as the one thing here still unconfirmed.
+
+**Remaining OpenAPI `@Operation` coverage.** Phase 19 gave full treatment
+to 5 of 21 controllers and left the other 16 with just a `@Tag` and
+`@SecurityRequirement`, flagged as deferred. Extended `@Operation`
+summary/description to every operation on all 16 remaining controllers (66
+operations across 51 paths, confirmed via `/v3/api-docs` - zero missing
+summaries), plus `@ApiResponse`/`@ExampleObject` on the endpoints where a
+literal example adds real value beyond springdoc's own schema-derived
+documentation (creates, and anything returning a reason-code/nullable-field
+shape like EV breakeven or the sync batch response). Caught and fixed two
+fabricated-example mismatches against the real DTOs before they could ship
+wrong (`EvProjectionResponse`'s actual field names, `LoanResponse`'s
+`active`/`vehicleId`/`firstEmiDate`/`closedAt` fields) - a reminder that an
+example written from memory of the DTO, not by reading it, is exactly the
+kind of thing this project's own conventions exist to catch.
+
+**Verification, same standard as every other phase:** `mvn -q -DskipTests
+clean compile` and the full fast unit suite pass clean after every change
+in this addendum; the app was booted against this environment's real native
+Postgres/Redis (Testcontainers/Podman still unavailable *in this sandbox*
+specifically, same constraint noted since Phase 0) to confirm the new beans
+wire correctly, the reminder job runs without error, and the OpenAPI
+document/swagger-ui both render with the new annotations.
+
+**Still pending, and still requiring the user's own external accounts, not
+code:** Cloudflare R2 credentials (Phase 5) and a chosen fuel-price vendor
+(Phase 16) - both already flagged, unchanged by this addendum. Live Podman
+build/Render deploy execution remains the next step, per the user's own
+stated plan (finish backend issues, then deploy, then live E2E).
+
+Progress: all identified backend gaps closed - ready for Podman deploy and live E2E testing.

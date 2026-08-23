@@ -1,0 +1,45 @@
+# Runs the full test suite (unit + Testcontainers integration tests) on
+# every push and PR. GitHub-hosted ubuntu runners ship Podman preinstalled -
+# used here instead of Docker for the same reason this project's local
+# tooling switched to it (see PROGRESS.md's Podman addendum): Testcontainers
+# just needs *a* Docker-API-compatible socket, and Podman's is one.
+#
+# Not yet verified by an actual run - this environment has no GitHub Actions
+# access to test against. Reviewed against Testcontainers' own documented
+# Podman setup, but the very first run here is the real test of whether the
+# socket/env wiring below is right; adjust the "Start Podman socket" step if
+# it isn't.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Start Podman socket for Testcontainers
+        run: |
+          systemctl --user start podman.socket 2>/dev/null || \
+            podman system service --time=0 "unix://${XDG_RUNTIME_DIR:-/tmp}/podman.sock" &
+          sleep 2
+          echo "DOCKER_HOST=unix://${XDG_RUNTIME_DIR:-/tmp}/podman.sock" >> "$GITHUB_ENV"
+          # Testcontainers' Ryuk cleanup sidecar has known friction under
+          # rootless Podman's cgroup handling - disabling it is Testcontainers'
+          # own documented workaround. Containers still get cleaned up at the
+          # end of each test JVM; Ryuk only adds cleanup for a JVM that crashes
+          # mid-suite, an acceptable tradeoff on a short-lived CI runner.
+          echo "TESTCONTAINERS_RYUK_DISABLED=true" >> "$GITHUB_ENV"
+
+      - name: Run full test suite
+        run: mvn -B verify

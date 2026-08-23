@@ -71,6 +71,13 @@ tripmeter:
     auth-per-ip-per-minute: 10
     otp-per-hour: 3
     document-upload-per-hour: 20
+  # Blank means ResendEmailSender short-circuits to NOT_CONFIGURED and
+  # DocumentReminderService still marks the window covered (logging it
+  # instead) rather than emailing - the same placeholder-until-configured
+  # shape as tripmeter.r2.* and tripmeter.fuel-price.*.
+  mail:
+    api-key: ${MAIL_API_KEY:}
+    from-address: ${MAIL_FROM_ADDRESS:Trip Meter <reminders@example.com>}
   # No provider chosen yet - blank means HttpFuelPriceProvider short-circuits
   # to "unavailable" and FuelPriceService falls back to its cache. Set once
   # a real provider is selected; see HttpFuelPriceProvider's own Javadoc for
@@ -88,8 +95,17 @@ resilience4j:
         failure-rate-threshold: 50
         wait-duration-in-open-state: 30s
         permitted-number-of-calls-in-half-open-state: 3
+      emailSender:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3
   retry:
     instances:
       fuelPriceProvider:
+        max-attempts: 2
+        wait-duration: 200ms
+      emailSender:
         max-attempts: 2
         wait-duration: 200ms

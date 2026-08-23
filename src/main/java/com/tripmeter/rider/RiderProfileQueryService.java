@@ -19,4 +19,7 @@ public interface RiderProfileQueryService {
 
     /** The rider's self-reported state, or {@code null} if they haven't set one. */
     String getState(UUID riderId);
+
+    /** The rider's login email - always present, unlike the self-reported profile fields above. */
+    String getEmail(UUID riderId);
 }

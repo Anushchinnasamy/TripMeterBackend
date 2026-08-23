@@ -1,5 +1,6 @@
 package com.tripmeter.expense;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.tripmeter.auth.CurrentRider;
@@ -37,12 +38,15 @@ public class ExpenseController {
     private final ExpenseService expenseService;
     private final FixedCostAllocator fixedCostAllocator;
 
+    @Operation(summary = "Log a one-off expense", description = "vehicleId is optional - a rider-level expense "
+            + "(e.g. a phone data recharge) isn't tied to any single vehicle.")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ExpenseResponse create(@CurrentRider UUID riderId, @Valid @RequestBody CreateExpenseRequest request) {
         return expenseService.create(riderId, request);
     }
 
+    @Operation(summary = "List expenses", description = "Filterable by vehicle, category, and date range.")
     @GetMapping
     public List<ExpenseResponse> list(
             @CurrentRider UUID riderId,
@@ -55,12 +59,16 @@ public class ExpenseController {
         return expenseService.list(riderId, vehicleId, category, fromInstant, toInstant);
     }
 
+    @Operation(summary = "Delete an expense")
     @DeleteMapping("/{expenseId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@CurrentRider UUID riderId, @PathVariable UUID expenseId) {
         expenseService.delete(riderId, expenseId);
     }
 
+    @Operation(summary = "How a month's fixed costs (recurring expenses + active loan EMIs) were allocated",
+            description = "Divided by actual working days that month (distinct dates with >=1 shift), not "
+            + "calendar days - adding or deleting a shift changes the divisor, so this is always recomputed fresh.")
     @GetMapping("/fixed-cost-allocation")
     public FixedCostAllocationResponse fixedCostAllocation(
             @CurrentRider UUID riderId, @RequestParam String yearMonth) {

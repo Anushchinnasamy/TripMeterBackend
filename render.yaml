@@ -61,6 +61,14 @@ services:
         value: ""
       - key: FUEL_PRICE_API_KEY
         value: ""
+      # Resend API key for document-expiry reminder emails - optional, a
+      # blank value here is fine (Render lets a sync:false field stay
+      # empty); ResendEmailSender degrades to NOT_CONFIGURED and reminders
+      # still get marked covered, just without an actual email going out.
+      - key: MAIL_API_KEY
+        sync: false
+      - key: MAIL_FROM_ADDRESS
+        sync: false
 
   - type: keyvalue
     name: trip-meter-redis

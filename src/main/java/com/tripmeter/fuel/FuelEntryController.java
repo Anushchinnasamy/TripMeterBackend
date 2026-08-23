@@ -1,5 +1,6 @@
 package com.tripmeter.fuel;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.tripmeter.auth.CurrentRider;
@@ -29,17 +30,22 @@ public class FuelEntryController {
 
     private final FuelEntryService fuelEntryService;
 
+    @Operation(summary = "List fuel entries for one vehicle")
     @GetMapping
     public List<FuelEntryResponse> list(@CurrentRider UUID riderId, @RequestParam UUID vehicleId) {
         return fuelEntryService.list(riderId, vehicleId);
     }
 
+    @Operation(summary = "Log a fill-up", description = "Only a pair of consecutive isTankFull=true entries "
+            + "yields a valid mileage interval - a partial fill between them just adds its litres to the "
+            + "denominator of the next full-tank interval.")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public FuelEntryResponse create(@CurrentRider UUID riderId, @Valid @RequestBody CreateFuelEntryRequest request) {
         return fuelEntryService.create(riderId, request);
     }
 
+    @Operation(summary = "Delete a fuel entry")
     @DeleteMapping("/{entryId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@CurrentRider UUID riderId, @PathVariable UUID entryId) {

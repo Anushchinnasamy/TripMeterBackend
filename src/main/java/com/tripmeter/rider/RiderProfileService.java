@@ -108,6 +108,12 @@ public class RiderProfileService implements RiderProfileQueryService {
         return riderProfileRepository.findById(riderId).map(RiderProfile::getState).orElse(null);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public String getEmail(UUID riderId) {
+        return riderRepository.findById(riderId).map(Rider::getEmail).orElse(null);
+    }
+
     private Rider findRider(UUID riderId) {
         return riderRepository.findById(riderId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Rider not found"));

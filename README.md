@@ -103,6 +103,11 @@ mvn test -Dtest='!*IntegrationTest'   # fast unit suite, no external services
 mvn verify                            # full suite, needs local Postgres/Redis (Testcontainers)
 ```
 
+`.github/workflows/ci.yml` runs the full suite on every push/PR via
+GitHub-hosted runners' preinstalled Podman - not yet exercised by an actual
+run, since setting it up here didn't come with GitHub Actions access to
+test it against; the first real push is the first real check of it.
+
 Testcontainers talks to whatever's at `DOCKER_HOST` (or the default
 Docker-compatible socket) - Podman exposes a Docker-compatible API via
 `podman machine` (macOS/Windows) or `systemctl --user enable --now
@@ -119,6 +124,17 @@ See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) - Render (container-based) +
 Neon Postgres + Cloudflare R2. The `Containerfile`, `.containerignore`, and
 `render.yaml` in this repo are ready for that but deliberately not yet
 executed; that doc explains why and exactly what's left.
+
+### Rotating the encryption key
+
+**Set `TRIPMETER_ENCRYPTION_KEY` once and don't rotate it casually.**
+Rotating it without a re-encryption pass first permanently strands every
+row already encrypted under the old key (recovery phone, licence number,
+vehicle registration, loan account number, document storage keys). See
+[`docs/KEY_ROTATION.md`](docs/KEY_ROTATION.md) for the full runbook and
+`common.crypto.tools.RotateEncryptionKeyTool`, the actual re-encryption
+tool it walks through running - this has been exercised end-to-end against
+a real database, not just written down.
 
 ## The algorithms
 

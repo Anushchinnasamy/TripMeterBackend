@@ -1,5 +1,6 @@
 package com.tripmeter.fuel;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.tripmeter.auth.CurrentRider;
@@ -20,6 +21,9 @@ public class VehicleMileageController {
 
     private final VehicleMileageService vehicleMileageService;
 
+    @Operation(summary = "Rolling mileage/efficiency, trend, and cost-per-km", description = "PETROL vehicles: "
+            + "distance-weighted km/l over the last 5 tank-to-tank intervals. EV vehicles: km/kWh from charge "
+            + "sessions. Fewer than 2 valid intervals returns INSUFFICIENT_DATA rather than a fabricated number.")
     @GetMapping
     public MileageResponse getMileage(@CurrentRider UUID riderId, @PathVariable UUID vehicleId) {
         return vehicleMileageService.getMileage(riderId, vehicleId);

@@ -1,5 +1,6 @@
 package com.tripmeter.expense;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.tripmeter.auth.CurrentRider;
@@ -24,6 +25,9 @@ public class VehicleMaintenanceRateController {
     private final MaintenanceRateCalculator maintenanceRateCalculator;
     private final VehicleQueryService vehicleQueryService;
 
+    @Operation(summary = "Per-km maintenance rate for one vehicle", description = "Derived from that vehicle's "
+            + "own logged one-off maintenance expenses divided by its logged distance. Under 500km of history, "
+            + "falls back to a configured default (0.60 petrol, 0.25 EV, per km) and flags estimated:true.")
     @GetMapping
     public MaintenanceRateResponse get(@CurrentRider UUID riderId, @PathVariable UUID vehicleId) {
         if (!vehicleQueryService.existsForRider(vehicleId, riderId)) {

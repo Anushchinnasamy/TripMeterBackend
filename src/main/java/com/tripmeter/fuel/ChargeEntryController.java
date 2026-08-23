@@ -1,5 +1,6 @@
 package com.tripmeter.fuel;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.tripmeter.auth.CurrentRider;
@@ -29,17 +30,22 @@ public class ChargeEntryController {
 
     private final ChargeEntryService chargeEntryService;
 
+    @Operation(summary = "List charge entries for one vehicle")
     @GetMapping
     public List<ChargeEntryResponse> list(@CurrentRider UUID riderId, @RequestParam UUID vehicleId) {
         return chargeEntryService.list(riderId, vehicleId);
     }
 
+    @Operation(summary = "Log a charging session", description = "unitsKwh is the rider's metered grid units for "
+            + "this charge (used directly by EfficiencyEngine, skipping the charging-loss estimate) - not the "
+            + "vehicle's total battery capacity.")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ChargeEntryResponse create(@CurrentRider UUID riderId, @Valid @RequestBody CreateChargeEntryRequest request) {
         return chargeEntryService.create(riderId, request);
     }
 
+    @Operation(summary = "Delete a charge entry")
     @DeleteMapping("/{entryId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@CurrentRider UUID riderId, @PathVariable UUID entryId) {
