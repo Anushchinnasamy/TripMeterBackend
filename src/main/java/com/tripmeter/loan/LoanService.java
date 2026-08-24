@@ -138,6 +138,14 @@ public class LoanService implements LoanQueryService {
                 riderId, loan.getVehicleId(), payment.getPaidAmount(), now,
                 "EMI installment #" + installmentNo + " - " + loan.getLenderName());
 
+        boolean allPaid = emiPaymentRepository.findByLoanIdOrderByInstallmentNoAsc(loanId).stream()
+                .allMatch(p -> p.getStatus() == EmiStatus.PAID);
+        if (allPaid && loan.isActive()) {
+            loan.setActive(false);
+            loan.setClosedAt(now);
+            loanRepository.save(loan);
+        }
+
         return toResponse(payment);
     }
 

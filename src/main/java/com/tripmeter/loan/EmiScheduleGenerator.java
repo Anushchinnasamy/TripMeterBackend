@@ -60,17 +60,26 @@ public final class EmiScheduleGenerator {
         BigDecimal outstanding = principal.setScale(2, RoundingMode.HALF_UP);
 
         for (int installmentNo = 1; installmentNo <= tenureMonths; installmentNo++) {
+            if (outstanding.signum() <= 0) {
+                installments.add(new Installment(installmentNo, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO));
+                continue;
+            }
+
             BigDecimal interest = outstanding.multiply(r, RATE_PRECISION).setScale(2, RoundingMode.HALF_UP);
             BigDecimal principalComponent;
             BigDecimal emiThisInstallment;
 
             if (installmentNo < tenureMonths) {
                 principalComponent = emi.subtract(interest).setScale(2, RoundingMode.HALF_UP);
-                emiThisInstallment = emi;
             } else {
                 principalComponent = outstanding;
-                emiThisInstallment = interest.add(principalComponent).setScale(2, RoundingMode.HALF_UP);
             }
+            // A custom (emiOverride) EMI can exceed what's owed - clamp so the
+            // balance never overshoots zero, whichever installment that happens on.
+            if (principalComponent.compareTo(outstanding) >= 0) {
+                principalComponent = outstanding;
+            }
+            emiThisInstallment = interest.add(principalComponent).setScale(2, RoundingMode.HALF_UP);
 
             BigDecimal outstandingAfter = outstanding.subtract(principalComponent).setScale(2, RoundingMode.HALF_UP);
             installments.add(new Installment(installmentNo, emiThisInstallment, principalComponent, interest, outstandingAfter));

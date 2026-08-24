@@ -16,6 +16,7 @@ export function LoansPage() {
   const loansFailed = loans.isError || loans.isPaused;
 
   const activeLoans = (loans.data ?? []).filter((l) => l.active);
+  const paidOffLoans = (loans.data ?? []).filter((l) => !l.active);
   const summaries = useLoanSummaries(activeLoans.map((l) => l.id));
 
   return (
@@ -90,6 +91,31 @@ export function LoansPage() {
           );
         })}
       </motion.div>
+
+      {paidOffLoans.length > 0 && (
+        <div className="mt-8">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-stone">Paid off</h2>
+          <motion.div variants={staggerContainer} initial="hidden" animate="show" className="mt-3 space-y-3">
+            {paidOffLoans.map((loan) => (
+              <motion.div key={loan.id} variants={fadeUp}>
+                <Card className="opacity-70">
+                  <CardBody>
+                    <div className="flex items-center justify-between gap-4">
+                      <div>
+                        <p className="font-display text-xl text-ivory">{loan.lenderName}</p>
+                        <p className="text-xs text-stone">{loan.accountNumberMasked}</p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-status-ok/15 px-3 py-1 text-xs font-semibold uppercase tracking-[0.1em] text-status-ok">
+                        Paid off
+                      </span>
+                    </div>
+                  </CardBody>
+                </Card>
+              </motion.div>
+            ))}
+          </motion.div>
+        </div>
+      )}
 
       <LoanFormModal open={formOpen} onClose={() => setFormOpen(false)} />
     </div>

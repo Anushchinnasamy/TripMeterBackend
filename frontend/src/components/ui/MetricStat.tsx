@@ -13,6 +13,7 @@ interface MetricStatProps {
   size?: "sm" | "lg";
   animate?: boolean;
   className?: string;
+  valueClassName?: string;
   icon?: ReactNode;
 }
 
@@ -25,6 +26,7 @@ export function MetricStat({
   size = "sm",
   animate = false,
   className,
+  valueClassName,
   icon,
 }: MetricStatProps) {
   return (
@@ -35,7 +37,7 @@ export function MetricStat({
           <span className="text-xs font-semibold uppercase tracking-[0.14em] text-stone">{label}</span>
         </div>
       )}
-      <div className={cn("font-tabular font-semibold text-ivory", size === "lg" ? "text-5xl sm:text-6xl" : "text-2xl")}>
+      <div className={cn("font-tabular font-semibold text-ivory", size === "lg" ? "text-5xl sm:text-6xl" : "text-2xl", valueClassName)}>
         {value == null ? (
           <span className="text-stone">—</span>
         ) : animate ? (

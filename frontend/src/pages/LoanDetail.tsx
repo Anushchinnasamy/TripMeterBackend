@@ -48,9 +48,16 @@ export function LoanDetailPage() {
       <motion.div variants={staggerContainer} initial="hidden" animate="show" className="space-y-6">
         <motion.div variants={fadeUp}>
           <Card>
-            <div className="p-5 pb-0">
-              <h1 className="font-display text-2xl text-ivory">{l.lenderName}</h1>
-              <p className="text-xs text-stone">{l.accountNumberMasked}</p>
+            <div className="flex items-center justify-between gap-4 p-5 pb-0">
+              <div>
+                <h1 className="font-display text-2xl text-ivory">{l.lenderName}</h1>
+                <p className="text-xs text-stone">{l.accountNumberMasked}</p>
+              </div>
+              {!l.active && (
+                <span className="shrink-0 rounded-full bg-status-ok/15 px-3 py-1 text-xs font-semibold uppercase tracking-[0.1em] text-status-ok">
+                  Paid off
+                </span>
+              )}
             </div>
             <CardBody className="pt-4">
               {summary.isLoading ? (
@@ -63,12 +70,25 @@ export function LoanDetailPage() {
                   </Button>
                 </>
               ) : summary.data ? (
-                <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
-                  <MetricStat label="Outstanding" value={summary.data.outstandingPrincipal} format={(n) => formatInr(n)} size="lg" className="col-span-2" />
-                  <MetricStat label="EMI" value={summary.data.emiAmount} format={(n) => formatInr(n)} />
-                  <MetricStat label="Installments left" value={summary.data.installmentsRemaining} />
-                  <MetricStat label="Interest paid" value={summary.data.interestPaidToDate} format={(n) => formatInr(n)} />
-                  <MetricStat label="Repaid" value={summary.data.percentRepaid} format={(n) => formatPercent(n, 0)} />
+                <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4">
+                  <MetricStat
+                    label="Outstanding"
+                    value={summary.data.outstandingPrincipal}
+                    format={(n) => formatInr(n)}
+                    size="lg"
+                    className="col-span-2 min-w-0"
+                    valueClassName="truncate"
+                  />
+                  <MetricStat label="EMI" value={summary.data.emiAmount} format={(n) => formatInr(n)} className="min-w-0" valueClassName="truncate" />
+                  <MetricStat label="Installments left" value={summary.data.installmentsRemaining} className="min-w-0" />
+                  <MetricStat
+                    label="Interest paid"
+                    value={summary.data.interestPaidToDate}
+                    format={(n) => formatInr(n)}
+                    className="min-w-0"
+                    valueClassName="truncate"
+                  />
+                  <MetricStat label="Repaid" value={summary.data.percentRepaid} format={(n) => formatPercent(n, 0)} className="min-w-0" />
                 </div>
               ) : null}
             </CardBody>
