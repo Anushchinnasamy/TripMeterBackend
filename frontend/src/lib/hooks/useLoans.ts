@@ -51,6 +51,14 @@ export function useCreateLoan() {
   });
 }
 
+export function useDeleteLoan() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (loanId: string) => loansApi.remove(loanId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["loans"] }),
+  });
+}
+
 export function usePayInstallment(loanId: string) {
   const queryClient = useQueryClient();
   return useMutation({

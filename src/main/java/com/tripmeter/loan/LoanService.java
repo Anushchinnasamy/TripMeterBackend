@@ -191,6 +191,13 @@ public class LoanService implements LoanQueryService {
                 loan.getTenureMonths() - revisedTenureMonths);
     }
 
+    @Transactional
+    public void delete(UUID riderId, UUID loanId) {
+        Loan loan = findOwned(riderId, loanId);
+        emiPaymentRepository.deleteByLoanId(loan.getId());
+        loanRepository.delete(loan);
+    }
+
     @Override
     @Transactional(readOnly = true)
     public BigDecimal getTotalActiveEmiAmount(UUID riderId) {

@@ -6,12 +6,15 @@ import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { MetricStat } from "@/components/ui/MetricStat";
 import { LoanFormModal } from "@/components/loans/LoanFormModal";
-import { useLoans, useLoanSummaries } from "@/lib/hooks/useLoans";
+import { useDeleteLoan, useLoans, useLoanSummaries } from "@/lib/hooks/useLoans";
+import { useToast } from "@/lib/toast/ToastContext";
 import { formatInr } from "@/lib/format";
 import { fadeUp, staggerContainer } from "@/lib/motion";
 
 export function LoansPage() {
   const loans = useLoans();
+  const deleteLoan = useDeleteLoan();
+  const { push } = useToast();
   const [formOpen, setFormOpen] = useState(false);
   const loansFailed = loans.isError || loans.isPaused;
 
@@ -66,6 +69,24 @@ export function LoansPage() {
                         <p className="font-display text-xl text-ivory">{loan.lenderName}</p>
                         <p className="text-xs text-stone">{loan.accountNumberMasked}</p>
                       </div>
+                      <button
+                        onClick={async (e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          try {
+                            await deleteLoan.mutateAsync(loan.id);
+                            push("Loan deleted");
+                          } catch {
+                            push("Couldn't delete loan", "error");
+                          }
+                        }}
+                        className="rounded-lg p-1.5 text-stone hover:bg-white/5 hover:text-status-alert"
+                        aria-label="Delete loan"
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                          <path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m2 0-.6 12.4A2 2 0 0 1 14.4 21H9.6a2 2 0 0 1-2-1.6L7 7" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </button>
                     </div>
                     {summary?.isLoading ? (
                       <Skeleton className="mt-4 h-10 w-full" />

@@ -19,6 +19,8 @@ public interface EmiPaymentRepository extends JpaRepository<EmiPayment, UUID> {
 
     Optional<EmiPayment> findByLoanIdAndInstallmentNo(UUID loanId, int installmentNo);
 
+    void deleteByLoanId(UUID loanId);
+
     @Modifying(clearAutomatically = true)
     @Query("UPDATE EmiPayment e SET e.status = com.tripmeter.loan.EmiStatus.LATE "
             + "WHERE e.status = com.tripmeter.loan.EmiStatus.DUE AND e.dueDate < :today")

@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Card, CardBody } from "@/components/ui/Card";
 import { MetricStat } from "@/components/ui/MetricStat";
@@ -6,14 +6,18 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Button } from "@/components/ui/Button";
 import { EmiScheduleTable } from "@/components/loans/EmiScheduleTable";
 import { PrepaymentSimulator } from "@/components/loans/PrepaymentSimulator";
-import { useLoan, useLoanSummary } from "@/lib/hooks/useLoans";
+import { useDeleteLoan, useLoan, useLoanSummary } from "@/lib/hooks/useLoans";
+import { useToast } from "@/lib/toast/ToastContext";
 import { formatInr, formatPercent } from "@/lib/format";
 import { fadeUp, staggerContainer } from "@/lib/motion";
 
 export function LoanDetailPage() {
   const { loanId } = useParams<{ loanId: string }>();
+  const navigate = useNavigate();
   const loan = useLoan(loanId);
   const summary = useLoanSummary(loanId);
+  const deleteLoan = useDeleteLoan();
+  const { push } = useToast();
   const loanFailed = loan.isError || loan.isPaused || (!loan.isLoading && !loan.data);
   const summaryFailed = summary.isError || summary.isPaused;
 
@@ -41,9 +45,26 @@ export function LoanDetailPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6 lg:px-10">
-      <Link to="/loans" className="text-sm font-medium text-stone hover:text-ivory">
-        ← Loans
-      </Link>
+      <div className="flex items-center justify-between">
+        <Link to="/loans" className="text-sm font-medium text-stone hover:text-ivory">
+          ← Loans
+        </Link>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={async () => {
+            try {
+              await deleteLoan.mutateAsync(l.id);
+              push("Loan deleted");
+              navigate("/loans");
+            } catch {
+              push("Couldn't delete loan", "error");
+            }
+          }}
+        >
+          Delete loan
+        </Button>
+      </div>
 
       <motion.div variants={staggerContainer} initial="hidden" animate="show" className="space-y-6">
         <motion.div variants={fadeUp}>

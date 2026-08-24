@@ -12,6 +12,7 @@ import type {
 export const loansApi = {
   list: () => http.get<LoanResponse[]>("/loans").then((r) => r.data),
   create: (body: CreateLoanRequest) => http.post<LoanResponse>("/loans", body).then((r) => r.data),
+  remove: (loanId: string) => http.delete<void>(`/loans/${loanId}`).then((r) => r.data),
   schedule: (loanId: string, page = 0, size = 12) =>
     http
       .get<SpringPage<EmiPaymentResponse>>(`/loans/${loanId}/schedule`, { params: { page, size } })

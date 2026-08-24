@@ -19,6 +19,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -79,6 +80,15 @@ public class LoanController {
     public EmiPaymentResponse pay(
             @CurrentRider UUID riderId, @PathVariable UUID loanId, @PathVariable int installmentNo) {
         return loanService.payInstallment(riderId, loanId, installmentNo);
+    }
+
+    @Operation(summary = "Delete a loan", description = "Permanently removes the loan and its full EMI schedule, "
+            + "including any already-paid installments. Does not remove EMI expense entries already recorded in "
+            + "the Expenses ledger for installments paid before deletion.")
+    @DeleteMapping("/{loanId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@CurrentRider UUID riderId, @PathVariable UUID loanId) {
+        loanService.delete(riderId, loanId);
     }
 
     @Operation(summary = "Simulate a lump-sum prepayment", description = "Keeps EMI fixed and reduces tenure - "
