@@ -1,0 +1,97 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
+import { Card, CardBody } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { MetricStat } from "@/components/ui/MetricStat";
+import { LoanFormModal } from "@/components/loans/LoanFormModal";
+import { useLoans, useLoanSummaries } from "@/lib/hooks/useLoans";
+import { formatInr } from "@/lib/format";
+import { fadeUp, staggerContainer } from "@/lib/motion";
+
+export function LoansPage() {
+  const loans = useLoans();
+  const [formOpen, setFormOpen] = useState(false);
+  const loansFailed = loans.isError || loans.isPaused;
+
+  const activeLoans = (loans.data ?? []).filter((l) => l.active);
+  const summaries = useLoanSummaries(activeLoans.map((l) => l.id));
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-10">
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="font-display text-3xl text-ivory">Loans</h1>
+        <Button onClick={() => setFormOpen(true)}>Add loan</Button>
+      </div>
+
+      {loans.isLoading && (
+        <div className="mt-6 space-y-3">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <Skeleton key={i} className="h-32 w-full" />
+          ))}
+        </div>
+      )}
+
+      {loansFailed && (
+        <Card className="mt-6">
+          <CardBody>
+            <p className="text-sm text-stone">Couldn't load your loans. Check your connection and try again.</p>
+            <Button variant="secondary" size="sm" className="mt-3" onClick={() => loans.refetch()}>
+              Retry
+            </Button>
+          </CardBody>
+        </Card>
+      )}
+
+      {!loans.isLoading && !loansFailed && activeLoans.length === 0 && (
+        <Card className="mt-6">
+          <CardBody>
+            <p className="text-sm text-stone">No active loans. Add one to track EMIs and simulate prepayments.</p>
+          </CardBody>
+        </Card>
+      )}
+
+      <motion.div variants={staggerContainer} initial="hidden" animate="show" className="mt-6 space-y-3">
+        {activeLoans.map((loan) => {
+          const summary = summaries[loan.id];
+          return (
+            <motion.div key={loan.id} variants={fadeUp}>
+              <Link to={`/loans/${loan.id}`}>
+                <Card>
+                  <CardBody>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="font-display text-xl text-ivory">{loan.lenderName}</p>
+                        <p className="text-xs text-stone">{loan.accountNumberMasked}</p>
+                      </div>
+                    </div>
+                    {summary?.isLoading ? (
+                      <Skeleton className="mt-4 h-10 w-full" />
+                    ) : summary?.data ? (
+                      <div className="mt-4 grid grid-cols-3 gap-4">
+                        <MetricStat label="Outstanding" value={summary.data.outstandingPrincipal} format={(n) => formatInr(n)} />
+                        <MetricStat label="EMI" value={summary.data.emiAmount} format={(n) => formatInr(n)} />
+                        {summary.data.nextDueDate && (
+                          <MetricStat
+                            label="Next payment"
+                            value={0}
+                            format={() => new Date(summary.data!.nextDueDate!).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                          />
+                        )}
+                      </div>
+                    ) : (
+                      <p className="mt-3 text-sm text-stone">Couldn't load summary.</p>
+                    )}
+                  </CardBody>
+                </Card>
+              </Link>
+            </motion.div>
+          );
+        })}
+      </motion.div>
+
+      <LoanFormModal open={formOpen} onClose={() => setFormOpen(false)} />
+    </div>
+  );
+}

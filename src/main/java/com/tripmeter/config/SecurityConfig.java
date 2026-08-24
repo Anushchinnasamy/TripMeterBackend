@@ -68,7 +68,18 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
-                                "/api/v1/auth/**",
+                                // Not "/api/v1/auth/**" - /auth/verify-password is an
+                                // authenticated endpoint (its controller resolves
+                                // @CurrentRider), so it belongs under
+                                // .anyRequest().authenticated() below like every other
+                                // protected endpoint. Lumping it into this permitAll
+                                // list meant a missing/expired token surfaced as an
+                                // unhandled 500 (IllegalStateException from
+                                // CurrentRiderArgumentResolver) instead of a clean 401.
+                                "/api/v1/auth/register",
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/refresh",
+                                "/api/v1/auth/logout",
                                 "/api/v1/jobs/**",
                                 "/api/v1/files/**",
                                 "/actuator/health",

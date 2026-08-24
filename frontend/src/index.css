@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@theme {
+  /* Earthy Explorer palette */
+  --color-obsidian: #0c100d;
+  --color-olive: #182018;
+  --color-olive-light: #202a1f;
+  --color-moss: #4f6b3a;
+  --color-moss-light: #61804a;
+  --color-sage: #8fa17a;
+  --color-amber: #d98a2b;
+  --color-amber-light: #eba955;
+  --color-gold: #e3a548;
+  --color-sand: #e8ddc7;
+  --color-ivory: #f6f1e7;
+  --color-stone: #a9a293;
+  --color-border: rgba(255, 255, 255, 0.1);
+  --color-border-strong: rgba(255, 255, 255, 0.18);
+
+  /* Semantic status */
+  --color-status-ok: #6f9c5c;
+  --color-status-warning: #d9a52b;
+  --color-status-alert: #c65c3b;
+
+  --font-display: "DM Serif Display", "Cormorant Garamond", serif;
+  --font-sans: "Inter", "DM Sans", system-ui, sans-serif;
+  --font-mono: "DM Mono", "SFMono-Regular", ui-monospace, monospace;
+
+  --shadow-card: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -16px rgba(0, 0, 0, 0.55);
+  --shadow-lift: 0 24px 60px -24px rgba(0, 0, 0, 0.65);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--color-obsidian);
+    color: var(--color-ivory);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  ::selection {
+    background: var(--color-amber);
+    color: var(--color-obsidian);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer utilities {
+  .font-tabular {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* Route-line motif: a dashed horizontal path used as a section divider */
+  .route-divider {
+    height: 1px;
+    background-image: repeating-linear-gradient(
+      to right,
+      var(--color-border-strong) 0,
+      var(--color-border-strong) 6px,
+      transparent 6px,
+      transparent 14px
+    );
+  }
+
+  /* Contour-line background accent */
+  .contour-bg {
+    background-image: radial-gradient(circle at 20% 20%, rgba(217, 138, 43, 0.08), transparent 40%),
+      radial-gradient(circle at 80% 0%, rgba(143, 161, 122, 0.06), transparent 45%);
+  }
+}
