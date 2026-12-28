@@ -25,7 +25,7 @@ export function ShiftTimelineRow({
   return (
     <button
       onClick={onClick}
-      className="w-full rounded-xl border border-border py-4 pl-4 pr-12 text-left transition-colors hover:border-border-strong hover:bg-white/[0.03]"
+      className="w-full rounded-xl border border-border p-4 text-left transition-colors hover:border-border-strong hover:bg-white/[0.03]"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-tabular text-sm font-medium text-ivory">

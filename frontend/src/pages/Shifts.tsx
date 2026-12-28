@@ -109,18 +109,31 @@ export function ShiftsPage() {
                       setFormOpen(true);
                     }}
                   />
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setPendingDelete(shift);
-                    }}
-                    className="absolute right-3 top-3 rounded-lg p-1.5 text-stone opacity-0 transition-opacity hover:bg-white/5 hover:text-status-alert group-hover:opacity-100"
-                    aria-label="Delete shift"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
-                      <path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m2 0-.6 12.4A2 2 0 0 1 14.4 21H9.6a2 2 0 0 1-2-1.6L7 7" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </button>
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      onClick={() => {
+                        setEditingShift(shift);
+                        setFormOpen(true);
+                      }}
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-white/5 px-3 py-2 text-sm font-medium text-ivory transition-colors hover:bg-white/10"
+                      aria-label="Edit shift"
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                        <path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => setPendingDelete(shift)}
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-status-alert/40 bg-status-alert/10 px-3 py-2 text-sm font-medium text-status-alert transition-colors hover:bg-status-alert/20"
+                      aria-label="Delete shift"
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                        <path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m2 0-.6 12.4A2 2 0 0 1 14.4 21H9.6a2 2 0 0 1-2-1.6L7 7" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      Delete
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
