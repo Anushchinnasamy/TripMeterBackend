@@ -12,16 +12,15 @@ frontend's real origin is in the backend's `CORS_ALLOWED_ORIGINS`.
 Document storage is local disk (`LocalDiskStorageService`), not a cloud
 bucket - see the caveat in step 2 below.
 
-**Local container tooling is [Podman](https://podman.io), not Docker
-Desktop** - a deliberate choice, not just an avoidance of Docker Desktop
-specifically: Podman is daemonless and rootless, which fits a project
-that's been built and iterated on from a mobile device far better than a
-background daemon would. `Containerfile` (Podman's own default name -
-standard Dockerfile syntax, nothing Podman-specific in it) builds and runs
-identically with `podman build`/`podman run`. This only affects *local*
-building and running - Render still does its own container build
-server-side regardless of what tool authored or tested the file locally
-(see the note in `render.yaml` itself).
+**No Podman/Docker is used anywhere in this project** - not for local
+development, not for tests, not in CI. Local development and tests run
+against native PostgreSQL + Redis installed on the machine (see
+`README.md`), and CI installs and starts native PostgreSQL + Redis
+directly on the GitHub-hosted runner. The single container build in the
+whole system is Render building the `Containerfile` on Render's own
+infrastructure at deploy time (`runtime: docker` in `render.yaml` is
+Render's field name for that server-side build) - nothing
+container-related is ever installed or run on a developer machine.
 
 The steps below are how the live service was set up, kept as the runbook
 for recreating it. One operational note learned from the real deploy:
@@ -126,18 +125,16 @@ not a broken upload.
      accepting the JSON contract in `HttpSmsSender`'s Javadoc (note Indian
      SMS usually also needs DLT/template registration with the vendor).
 6. Approve the Blueprint. Render builds the container image from this
-   repo's `Containerfile` on its own infrastructure (server-side - nothing
-   about Podman vs. Docker locally matters to Render's own build step) and
-   deploys it. First boot runs Flyway against the fresh Neon database, then
-   the app becomes reachable and `/actuator/health` (the configured
+   repo's `Containerfile` on its own infrastructure - entirely
+   server-side, so no container tooling is needed locally - and deploys
+   it. First boot runs Flyway against the fresh Neon database, then the
+   app becomes reachable and `/actuator/health` (the configured
    `healthCheckPath`) should return healthy.
 
-   To build and smoke-test the image locally first, once on a proper
-   machine: `podman build -t trip-meter-backend .` then
-   `podman run --rm -p 8080:8080 --env-file .env.local trip-meter-backend`
-   (an `.env.local` with the same vars Render needs, pointed at a real
-   `DATABASE_URL`/`REDIS_URL` - Neon and a local Redis both work fine for
-   this).
+   To smoke-test before deploying, run everything natively: start your
+   local PostgreSQL + Redis, run `mvn verify` (full test suite against
+   them), then `mvn spring-boot:run` and check
+   `http://localhost:8080/actuator/health`.
 
 ## 4. Wire an external cron pinger
 
@@ -194,9 +191,9 @@ anything else with `401`.
 - The free-tier Render web service and free-tier `keyvalue` service both
   sleep/evict under Render's own free-tier policies - fine for
   development/demo use, but worth upgrading before any real usage.
-- A real `podman build` has since completed cleanly (see `PROGRESS.md`),
-  and Render builds the same `Containerfile` server-side for the live
-  service.
+- Render builds the `Containerfile` server-side for the live service;
+  that build is the only container step in the system and needs nothing
+  installed locally.
 - **Resolved:** a live Neon connection was established and the `DATABASE_URL`
   reshaping in step 1.4 is confirmed correct - not just against the driver's
   documented format, but against the real database this project's own real

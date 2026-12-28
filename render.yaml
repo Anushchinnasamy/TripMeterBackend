@@ -14,13 +14,11 @@
 # an already-running service - set new vars (e.g. the SMS_* ones below) in
 # the Render dashboard as well.
 #
-# Local builds/runs use Podman, not Docker Desktop (see the Containerfile
-# and README) - that's a local-tooling choice and doesn't change anything
-# here. `runtime: docker` below is Render's own Blueprint field name for
-# "build from a Dockerfile-syntax file server-side"; Render does its own
-# build on its own infrastructure regardless of what tool authored or
-# tested the file locally, and its schema has no separate "podman" runtime
-# to opt into as far as could be checked without a live account.
+# No Podman/Docker is used locally, in tests, or in CI for this project.
+# `runtime: docker` below is simply Render's own Blueprint field name for
+# "build the Containerfile server-side": Render builds it on Render's own
+# infrastructure, so nothing container-related is ever installed or run
+# on a developer machine.
 
 services:
   - type: web
