@@ -50,3 +50,5 @@ build `npm run build`, publish `dist`, SPA redirect, `VITE_API_BASE_URL`
 pointing at the Render backend). After deploying, add the site's origin to
 the backend's `CORS_ALLOWED_ORIGINS` on Render or API calls will be
 blocked by CORS.
+
+Production frontend: Vercel project `tripmeter` (root directory `frontend`).
