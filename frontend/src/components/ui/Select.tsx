@@ -7,11 +7,11 @@ interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(({ className, error, children, ...props }, ref) => {
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <select
         ref={ref}
         className={cn(
-          "h-12 w-full appearance-none rounded-xl border bg-obsidian/60 px-4 pr-9 text-base text-ivory",
+          "h-12 w-full min-w-0 max-w-full appearance-none rounded-xl border bg-obsidian/60 px-3 pr-9 sm:px-4 text-base text-ivory",
           "border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber/50 focus-visible:border-amber/60",
           "transition-colors duration-150",
           error && "border-status-alert/60 focus-visible:ring-status-alert/40",

@@ -10,7 +10,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({ className, erro
     <input
       ref={ref}
       className={cn(
-        "h-12 w-full rounded-xl border bg-obsidian/60 px-4 text-base text-ivory placeholder:text-stone/60",
+        "h-12 w-full min-w-0 max-w-full rounded-xl border bg-obsidian/60 px-3 sm:px-4 text-base text-ivory placeholder:text-stone/60",
         "border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber/50 focus-visible:border-amber/60",
         "transition-colors duration-150",
         error && "border-status-alert/60 focus-visible:ring-status-alert/40",

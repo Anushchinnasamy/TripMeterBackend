@@ -79,7 +79,7 @@ export function Modal({ open, onClose, title, children }: ModalProps) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 24, scale: 0.98 }}
               transition={{ type: "spring", damping: 30, stiffness: 340 }}
-              className="max-h-[90vh] w-full overflow-y-auto rounded-t-2xl border border-border bg-olive p-6 shadow-[var(--shadow-lift)] outline-none sm:max-w-md sm:rounded-2xl"
+              className="max-h-[90vh] w-full max-w-full overflow-x-hidden overflow-y-auto rounded-t-2xl border border-border bg-olive p-6 shadow-[var(--shadow-lift)] outline-none sm:max-w-md sm:rounded-2xl"
               role="dialog"
               aria-modal="true"
               aria-label={title}
