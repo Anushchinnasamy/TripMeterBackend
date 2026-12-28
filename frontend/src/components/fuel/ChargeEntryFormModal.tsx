@@ -48,7 +48,7 @@ export function ChargeEntryFormModal({
 
     setSubmitting(true);
     try {
-      await createEntry.mutateAsync({
+      const result = await createEntry.mutateAsync({
         vehicleId,
         chargedAt: new Date(chargedAt).toISOString(),
         odometer: Number(odometer),
@@ -59,7 +59,7 @@ export function ChargeEntryFormModal({
         source,
         clientUuid: newClientUuid(),
       });
-      push("Charge entry added");
+      push(result.queued ? "Saved offline — will sync when you reconnect" : "Charge entry added");
       onClose();
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : "Something went wrong. Please try again.");

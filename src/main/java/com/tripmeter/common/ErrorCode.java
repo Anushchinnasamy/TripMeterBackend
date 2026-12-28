@@ -28,6 +28,7 @@ public enum ErrorCode {
     LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST),
     OTP_INVALID(HttpStatus.BAD_REQUEST),
     OTP_EXPIRED(HttpStatus.BAD_REQUEST),
+    OTP_SEND_FAILED(HttpStatus.BAD_GATEWAY),
     CONFLICT(HttpStatus.CONFLICT),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR);
 

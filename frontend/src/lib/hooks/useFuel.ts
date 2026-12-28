@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { chargeApi, fuelApi, mileageApi } from "@/lib/api/fuel";
 import type { CreateChargeEntryRequest, CreateFuelEntryRequest } from "@/lib/api/types";
+import { offlineQueue } from "@/lib/offline/offlineQueue";
 
 export function useFuelEntries(vehicleId: string | undefined) {
   return useQuery({
@@ -41,7 +42,8 @@ function invalidateVehicleData(queryClient: ReturnType<typeof useQueryClient>, v
 export function useCreateFuelEntry() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: CreateFuelEntryRequest) => fuelApi.createEntry(body),
+    mutationFn: (body: CreateFuelEntryRequest) =>
+      offlineQueue.createOrQueue("FUEL_ENTRY_CREATE", body, fuelApi.createEntry),
     onSuccess: (_, body) => invalidateVehicleData(queryClient, body.vehicleId),
   });
 }
@@ -57,7 +59,8 @@ export function useDeleteFuelEntry(vehicleId: string) {
 export function useCreateChargeEntry() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: CreateChargeEntryRequest) => chargeApi.createEntry(body),
+    mutationFn: (body: CreateChargeEntryRequest) =>
+      offlineQueue.createOrQueue("CHARGE_ENTRY_CREATE", body, chargeApi.createEntry),
     onSuccess: (_, body) => invalidateVehicleData(queryClient, body.vehicleId),
   });
 }

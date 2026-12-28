@@ -2,6 +2,7 @@ package com.tripmeter.rider;
 
 import com.tripmeter.common.BusinessException;
 import com.tripmeter.common.ErrorCode;
+import com.tripmeter.common.sms.SmsSender;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
@@ -17,9 +18,16 @@ import org.springframework.transaction.annotation.Transactional;
  * Recovery-phone OTP. Only the BCrypt hash is stored (in Redis, with the
  * matching 10-minute expiry - a vanished cache here just means the rider
  * requests a fresh code, which is an acceptable degradation, not a
- * correctness problem). In {@code prod} with no SMS provider wired up, this
- * refuses honestly with {@code NOT_CONFIGURED} rather than pretending to send
- * a code nobody receives.
+ * correctness problem).
+ *
+ * <p>Delivery: in {@code prod} the code goes through {@link SmsSender}; with
+ * no SMS provider configured that refuses honestly with
+ * {@code NOT_CONFIGURED} rather than pretending to send a code nobody
+ * receives. Outside prod the code is only logged (dev convenience, never
+ * happens in prod). The hash is stored - and the hourly rate-limit slot is
+ * kept - only once delivery succeeds, so a failed send neither invalidates
+ * a previously delivered code nor burns one of the rider's 3 hourly
+ * requests.
  */
 @Slf4j
 @Service
@@ -34,19 +42,20 @@ public class OtpService {
     private final StringRedisTemplate redisTemplate;
     private final RiderProfileRepository riderProfileRepository;
     private final Environment environment;
+    private final SmsSender smsSender;
 
     public OtpService(
-            StringRedisTemplate redisTemplate, RiderProfileRepository riderProfileRepository, Environment environment) {
+            StringRedisTemplate redisTemplate,
+            RiderProfileRepository riderProfileRepository,
+            Environment environment,
+            SmsSender smsSender) {
         this.redisTemplate = redisTemplate;
         this.riderProfileRepository = riderProfileRepository;
         this.environment = environment;
+        this.smsSender = smsSender;
     }
 
     public void requestOtp(UUID riderId) {
-        if (environment.matchesProfiles("prod")) {
-            throw new BusinessException(ErrorCode.NOT_CONFIGURED, "SMS provider is not configured");
-        }
-
         RiderProfile profile = riderProfileRepository.findById(riderId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Rider profile not found"));
         if (profile.getRecoveryPhone() == null) {
@@ -58,14 +67,48 @@ public class OtpService {
             redisTemplate.expire(rateLimitKey(riderId), RATE_LIMIT_WINDOW);
         }
         if (attempts != null && attempts > RATE_LIMIT_MAX_REQUESTS) {
+            refundRateLimitSlot(riderId);
             throw new BusinessException(ErrorCode.RATE_LIMITED, "Too many OTP requests - try again later");
         }
 
         String otp = generateSixDigitCode();
-        redisTemplate.opsForValue().set(otpKey(riderId), OTP_ENCODER.encode(otp), OTP_TTL);
+        try {
+            deliver(riderId, profile.getRecoveryPhone(), otp);
+        } catch (BusinessException e) {
+            refundRateLimitSlot(riderId);
+            throw e;
+        }
 
-        // dev-only: there is no real SMS provider wired up yet.
-        log.info("OTP for rider {}: {} (dev-only log, never happens in prod)", riderId, otp);
+        redisTemplate.opsForValue().set(otpKey(riderId), OTP_ENCODER.encode(otp), OTP_TTL);
+    }
+
+    /**
+     * Throws when the code was not delivered, so the rider gets an honest
+     * error instead of waiting for a text that never arrives; the caller
+     * refunds the rate-limit slot and leaves any previous code untouched.
+     */
+    private void deliver(UUID riderId, String recoveryPhone, String otp) {
+        if (!environment.matchesProfiles("prod")) {
+            // dev-only: no real SMS is sent outside prod.
+            log.info("OTP for rider {}: {} (dev-only log, never happens in prod)", riderId, otp);
+            return;
+        }
+
+        SmsSender.SendResult result = smsSender.send(
+                recoveryPhone, "Your TripMeter verification code is " + otp + ". It expires in 10 minutes.");
+        switch (result) {
+            case SENT -> {
+                // delivered - caller stores the hash
+            }
+            case NOT_CONFIGURED -> throw new BusinessException(
+                    ErrorCode.NOT_CONFIGURED, "SMS provider is not configured");
+            case FAILED -> throw new BusinessException(
+                    ErrorCode.OTP_SEND_FAILED, "Couldn't send the OTP - please try again later");
+        }
+    }
+
+    private void refundRateLimitSlot(UUID riderId) {
+        redisTemplate.opsForValue().decrement(rateLimitKey(riderId));
     }
 
     @Transactional

@@ -11,6 +11,13 @@ spring:
   jpa:
     show-sql: false
 
+# No public API docs in prod - Swagger UI/OpenAPI stay on in dev only.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 logging:
   level:
     root: INFO

@@ -4,22 +4,14 @@
 # matters twice over here: less attack surface for a public-internet-facing
 # service, and a smaller image on Render's free tier.
 #
-# Built and run with Podman, not Docker Desktop - `podman build -t
-# trip-meter-backend .` / `podman run --rm -p 8080:8080 trip-meter-backend`.
-# Standard Dockerfile syntax throughout, so it needs nothing Podman-specific;
-# named Containerfile because that's Podman's own default search name (it
-# also accepts a literal `Dockerfile`, but this repo picked one name rather
-# than keeping both). Rootless by default under Podman, which pairs with the
-# distroless nonroot runtime stage below rather than fighting it.
+# This file exists only for Render: Render builds it on Render's own
+# infrastructure when deploying. It is never built or run locally, and
+# this project uses no Podman/Docker for local development, tests, or CI -
+# those all run natively (see README.md).
 #
 # Every FROM is fully qualified with its registry host (docker.io/library/...,
-# gcr.io/...) rather than a bare image name - Docker defaults unqualified
-# names to Docker Hub, but Podman doesn't assume any registry unless one is
-# configured in registries.conf, and a default install often has none set.
-# An unqualified `FROM maven:...` fails outright on exactly that kind of
-# Podman install ("short-name did not resolve to an alias") - confirmed
-# against a real Podman install while testing this Containerfile.
-
+# gcr.io/...) so the image references are explicit about where they come from.
+#
 FROM docker.io/library/maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /build
 # Dependencies are resolved before the source is copied in, so a source-only

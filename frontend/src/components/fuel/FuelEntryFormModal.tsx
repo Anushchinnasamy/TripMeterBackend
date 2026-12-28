@@ -54,7 +54,7 @@ export function FuelEntryFormModal({
     setError(null);
     setSubmitting(true);
     try {
-      await createEntry.mutateAsync({
+      const result = await createEntry.mutateAsync({
         vehicleId,
         filledAt: new Date(filledAt).toISOString(),
         odometer: Number(odometer),
@@ -65,7 +65,7 @@ export function FuelEntryFormModal({
         stationName: stationName || null,
         clientUuid: newClientUuid(),
       });
-      push("Fuel entry added");
+      push(result.queued ? "Saved offline — will sync when you reconnect" : "Fuel entry added");
       onClose();
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : "Something went wrong. Please try again.");

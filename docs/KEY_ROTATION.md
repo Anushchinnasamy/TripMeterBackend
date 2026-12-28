@@ -111,10 +111,8 @@ mid-rotation regardless.
 ## Verified, not just written
 
 Unlike most of this project's "prepared but not yet run against live infra"
-items, this one has actually been exercised end-to-end against a real
-Postgres database (this project's own local sandbox, not Testcontainers -
-see `PROGRESS.md`'s note on why Testcontainers hasn't been runnable in that
-environment): a real rider profile and vehicle were created with an old
+items, this one has actually been exercised end-to-end against a real,
+native Postgres database: a real rider profile and vehicle were created with an old
 key, `RotateEncryptionKeyTool` was run in dry-run then live mode, and the
 app was rebooted with the new key to confirm every field decrypted
 correctly - and, as a negative check, rebooted with the *old* key

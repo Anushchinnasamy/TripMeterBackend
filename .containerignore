@@ -4,5 +4,4 @@ target/
 *.iml
 .vscode/
 *.log
-compose.yaml
 PROGRESS.md

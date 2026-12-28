@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { expensesApi, recurringExpensesApi, type ListExpensesParams } from "@/lib/api/expenses";
 import type { CreateExpenseRequest, CreateRecurringExpenseRequest } from "@/lib/api/types";
+import { offlineQueue } from "@/lib/offline/offlineQueue";
 
 export function useExpenses(params: ListExpensesParams = {}) {
   return useQuery({
@@ -19,7 +20,8 @@ export function useFixedCostAllocation(yearMonth: string) {
 export function useCreateExpense() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: CreateExpenseRequest) => expensesApi.create(body),
+    mutationFn: (body: CreateExpenseRequest) =>
+      offlineQueue.createOrQueue("EXPENSE_CREATE", body, expensesApi.create),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["expenses"] });
       queryClient.invalidateQueries({ queryKey: ["earnings"] });

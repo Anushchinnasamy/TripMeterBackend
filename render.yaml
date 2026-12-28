@@ -8,21 +8,17 @@
 # a persistent disk, or swap StorageService back to an object-store-backed
 # implementation, if uploaded documents need to survive that.
 #
-# Not applied yet - per the project's own constraint (built and iterated on
-# from a mobile device; a real container build/push needs a proper machine),
-# this file is prepared and reviewed but the actual Render deploy is
-# deferred until that's available. Render's Blueprint schema is this file's
-# one external contract that couldn't be verified against a live Render
-# account from this environment - worth a quick re-check against
-# https://render.com/docs/blueprint-spec when actually deploying.
+# The backend service described here has been deployed to Render and
+# verified live (health check + signed document round-trip; see PROGRESS.md).
+# Note Blueprint sync does not retroactively add newly declared env vars to
+# an already-running service - set new vars (e.g. the SMS_* ones below) in
+# the Render dashboard as well.
 #
-# Local builds/runs use Podman, not Docker Desktop (see the Containerfile
-# and README) - that's a local-tooling choice and doesn't change anything
-# here. `runtime: docker` below is Render's own Blueprint field name for
-# "build from a Dockerfile-syntax file server-side"; Render does its own
-# build on its own infrastructure regardless of what tool authored or
-# tested the file locally, and its schema has no separate "podman" runtime
-# to opt into as far as could be checked without a live account.
+# No Podman/Docker is used locally, in tests, or in CI for this project.
+# `runtime: docker` below is simply Render's own Blueprint field name for
+# "build the Containerfile server-side": Render builds it on Render's own
+# infrastructure, so nothing container-related is ever installed or run
+# on a developer machine.
 
 services:
   - type: web
@@ -70,6 +66,15 @@ services:
       - key: MAIL_API_KEY
         sync: false
       - key: MAIL_FROM_ADDRESS
+        sync: false
+      # SMS provider for recovery-phone OTP - no vendor chosen yet. Leave
+      # SMS_PROVIDER_URL blank and prod OTP returns NOT_CONFIGURED honestly;
+      # set all three once a vendor is picked (contract in HttpSmsSender).
+      - key: SMS_PROVIDER_URL
+        sync: false
+      - key: SMS_API_KEY
+        sync: false
+      - key: SMS_SENDER_ID
         sync: false
 
   - type: keyvalue

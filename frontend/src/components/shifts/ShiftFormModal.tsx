@@ -86,8 +86,8 @@ export function ShiftFormModal({ open, onClose, editingShift }: ShiftFormModalPr
         await updateShift.mutateAsync({ shiftId: editingShift.id, body });
         push("Shift updated");
       } else {
-        await createShift.mutateAsync(body);
-        push("Shift logged");
+        const result = await createShift.mutateAsync(body);
+        push(result.queued ? "Saved offline — will sync when you reconnect" : "Shift logged");
       }
       onClose();
     } catch (err) {

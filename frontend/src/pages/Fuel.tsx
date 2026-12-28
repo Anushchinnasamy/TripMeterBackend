@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { Card, CardBody } from "@/components/ui/Card";
@@ -22,10 +22,6 @@ export function FuelPage() {
 
   const activeVehicles = (vehicles.data ?? []).filter((v) => v.active);
   const vehicle = activeVehicles.find((v) => v.id === selectedId) ?? activeVehicles[0] ?? null;
-
-  useEffect(() => {
-    if (!selectedId && activeVehicles.length > 0) setSelectedId(activeVehicles[0].id);
-  }, [activeVehicles, selectedId]);
 
   const mileage = useMileage(vehicle?.id);
   const fuelEntries = useFuelEntries(vehicle?.type === "PETROL" ? vehicle.id : undefined);

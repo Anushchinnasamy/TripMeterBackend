@@ -1,30 +1,33 @@
 # Deployment (Render)
 
-This project is prepared to deploy to [Render](https://render.com) as a
+The backend is deployed to [Render](https://render.com) as a
 container-based web service, backed by an external Neon Postgres database,
-with Redis provided by Render's own managed Key Value service. Document
-storage is local disk (`LocalDiskStorageService`), not a cloud bucket - see
-the caveat in step 2 below.
+with Redis provided by Render's own managed Key Value service, and has been
+verified live (health check, Neon write path, signed document round-trip -
+see `PROGRESS.md`). The React frontend in `frontend/` is configured for
+Netlify via `netlify.toml` (build `frontend/`, publish `dist`, API base
+pointing at the Render service); whether that Netlify site is live is not
+verified from this repo - check the Netlify dashboard, and make sure the
+frontend's real origin is in the backend's `CORS_ALLOWED_ORIGINS`.
+Document storage is local disk (`LocalDiskStorageService`), not a cloud
+bucket - see the caveat in step 2 below.
 
-**Local container tooling is [Podman](https://podman.io), not Docker
-Desktop** - a deliberate choice, not just an avoidance of Docker Desktop
-specifically: Podman is daemonless and rootless, which fits a project
-that's been built and iterated on from a mobile device far better than a
-background daemon would. `Containerfile` (Podman's own default name -
-standard Dockerfile syntax, nothing Podman-specific in it) builds and runs
-identically with `podman build`/`podman run`. This only affects *local*
-building and running - Render still does its own container build
-server-side regardless of what tool authored or tested the file locally
-(see the note in `render.yaml` itself).
+**No Podman/Docker is used anywhere in this project** - not for local
+development, not for tests, not in CI. Local development and tests run
+against native PostgreSQL + Redis installed on the machine (see
+`README.md`), and CI installs and starts native PostgreSQL + Redis
+directly on the GitHub-hosted runner. The single container build in the
+whole system is Render building the `Containerfile` on Render's own
+infrastructure at deploy time (`runtime: docker` in `render.yaml` is
+Render's field name for that server-side build) - nothing
+container-related is ever installed or run on a developer machine.
 
-**Nothing in this guide has been executed yet.** `Containerfile`,
-`.containerignore`, and `render.yaml` in this repo were authored and
-reviewed, but the actual `podman build` and Render deploy are deliberately
-deferred - this project has so far been built and iterated on from a
-mobile device, and a real container build/push needs a proper machine. Run
-through this guide once one is available. Everything below is the manual
-setup Render's Blueprint (`render.yaml`) can't do for you, plus how to
-actually trigger the first deploy.
+The steps below are how the live service was set up, kept as the runbook
+for recreating it. One operational note learned from the real deploy:
+Blueprint sync does not retroactively add newly declared env vars to an
+already-running service - when `render.yaml` gains a var (as it did for
+`PUBLIC_BASE_URL`, and now `SMS_*`), also set it directly in the Render
+dashboard.
 
 ## 1. Provision Neon Postgres
 
@@ -110,24 +113,28 @@ not a broken upload.
 4. `REDIS_URL` is *not* prompted for - `render.yaml` wires it automatically
    from the `trip-meter-redis` service's own connection string via
    `fromService`.
-5. `FUEL_PRICE_PROVIDER_URL` / `FUEL_PRICE_API_KEY` are left blank in
-   `render.yaml` on purpose - no fuel-price vendor has been chosen yet
-   (Phase 16's own deferred item). `HttpFuelPriceProvider` degrades cleanly
-   to its cache/`INSUFFICIENT_DATA` fallback with these unset; fill them in
-   later once a vendor is picked, no redeploy-time code change needed.
+5. Two provider integrations are config-only, pending a vendor decision:
+   - `FUEL_PRICE_PROVIDER_URL` / `FUEL_PRICE_API_KEY` are left blank - no
+     fuel-price vendor has been chosen yet. `HttpFuelPriceProvider`
+     degrades cleanly to its cache/`INSUFFICIENT_DATA` fallback with these
+     unset; once a vendor is picked, set them to an endpoint matching the
+     contract in that class's Javadoc.
+   - `SMS_PROVIDER_URL` / `SMS_API_KEY` / `SMS_SENDER_ID` are unset - no
+     SMS vendor has been chosen yet, so prod recovery-phone OTP returns
+     `NOT_CONFIGURED`. Once a vendor is picked, set them to an endpoint
+     accepting the JSON contract in `HttpSmsSender`'s Javadoc (note Indian
+     SMS usually also needs DLT/template registration with the vendor).
 6. Approve the Blueprint. Render builds the container image from this
-   repo's `Containerfile` on its own infrastructure (server-side - nothing
-   about Podman vs. Docker locally matters to Render's own build step) and
-   deploys it. First boot runs Flyway against the fresh Neon database, then
-   the app becomes reachable and `/actuator/health` (the configured
+   repo's `Containerfile` on its own infrastructure - entirely
+   server-side, so no container tooling is needed locally - and deploys
+   it. First boot runs Flyway against the fresh Neon database, then the
+   app becomes reachable and `/actuator/health` (the configured
    `healthCheckPath`) should return healthy.
 
-   To build and smoke-test the image locally first, once on a proper
-   machine: `podman build -t trip-meter-backend .` then
-   `podman run --rm -p 8080:8080 --env-file .env.local trip-meter-backend`
-   (an `.env.local` with the same vars Render needs, pointed at a real
-   `DATABASE_URL`/`REDIS_URL` - Neon and a local Redis both work fine for
-   this).
+   To smoke-test before deploying, run everything natively: start your
+   local PostgreSQL + Redis, run `mvn verify` (full test suite against
+   them), then `mvn spring-boot:run` and check
+   `http://localhost:8080/actuator/health`.
 
 ## 4. Wire an external cron pinger
 
@@ -160,8 +167,9 @@ anything else with `401`.
 ## 5. Post-deploy sanity checks
 
 - `GET https://<service>.onrender.com/actuator/health` → `{"status":"UP"}`.
-- `GET https://<service>.onrender.com/swagger-ui.html` → the API docs load
-  (springdoc, already configured).
+- `GET https://<service>.onrender.com/swagger-ui.html` → 404. Swagger
+  UI/OpenAPI are disabled in the `prod` profile on purpose; they remain
+  available in dev.
 - Register a rider (`POST /api/v1/auth/register`), log in, and confirm a
   token comes back - proves the full chain (Postgres via Flyway-migrated
   schema, JWT signing via `JWT_SECRET`) is live.
@@ -171,25 +179,21 @@ anything else with `401`.
 
 ## Known gaps at deploy time
 
-- The fuel-price provider is an external system this project has never
-  verified live against - no vendor chosen yet, see Phase 16's entry in
-  `PROGRESS.md`. Degrades safely when unconfigured; doesn't block a deploy.
-- Document storage is local disk, not R2 - see step 2's ephemeral-disk
-  caveat above if documents need to survive a redeploy on the free plan.
-- Render's Blueprint schema (`render.yaml`'s `type`, `runtime`,
-  `fromService`, `keyvalue` fields) was written against Render's public
-  docs but has never been validated against a live Render account from
-  this environment - worth a quick diff against
-  [render.com/docs/blueprint-spec](https://render.com/docs/blueprint-spec)
-  if the Blueprint import fails or behaves unexpectedly.
+- The fuel-price and SMS providers are external systems this project has
+  never verified live against - no vendor chosen for either yet. Both
+  degrade safely when unconfigured (cached/`INSUFFICIENT_DATA` fuel price,
+  `NOT_CONFIGURED` OTP); neither blocks a deploy. Choosing vendors and
+  setting the env vars in step 3.5 is the remaining decision.
+- Document storage is local disk, not an object store - see step 2's
+  ephemeral-disk caveat above. Making documents durable needs a decision:
+  a paid Render persistent disk, or swapping `StorageService` back to an
+  object-store implementation.
 - The free-tier Render web service and free-tier `keyvalue` service both
   sleep/evict under Render's own free-tier policies - fine for
   development/demo use, but worth upgrading before any real usage.
-- Podman itself hasn't been runnable in the sandbox this project has been
-  built in either (no container daemon/socket available there, same
-  constraint that blocked Docker before it) - `podman build`/`podman run`
-  are untested the same way `docker build` was before this switch. Worth a
-  first sanity build before wiring it into anything automated.
+- Render builds the `Containerfile` server-side for the live service;
+  that build is the only container step in the system and needs nothing
+  installed locally.
 - **Resolved:** a live Neon connection was established and the `DATABASE_URL`
   reshaping in step 1.4 is confirmed correct - not just against the driver's
   documented format, but against the real database this project's own real

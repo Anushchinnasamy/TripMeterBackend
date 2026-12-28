@@ -15,7 +15,7 @@ import org.springframework.web.client.RestClient;
  * single POST - same "boring, explicit Java" call as {@code fuel.HttpFuelPriceProvider}
  * for the fuel-price vendor. {@code tripmeter.mail.api-key} is blank by
  * default in every profile until a real Resend account exists - the same
- * placeholder-until-configured pattern as {@code tripmeter.r2.*} and
+ * placeholder-until-configured pattern as {@code tripmeter.sms.*} and
  * {@code tripmeter.fuel-price.*}, so this degrades to {@code NOT_CONFIGURED}
  * rather than failing a deploy that hasn't set up transactional email yet.
  *

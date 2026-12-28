@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { shiftsApi, type ListShiftsParams } from "@/lib/api/shifts";
 import type { CreateShiftRequest } from "@/lib/api/types";
+import { offlineQueue } from "@/lib/offline/offlineQueue";
 
 export function useShiftsList(params: Omit<ListShiftsParams, "cursor"> = {}) {
   return useInfiniteQuery({
@@ -14,7 +15,8 @@ export function useShiftsList(params: Omit<ListShiftsParams, "cursor"> = {}) {
 export function useCreateShift() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: CreateShiftRequest) => shiftsApi.create(body),
+    mutationFn: (body: CreateShiftRequest) =>
+      offlineQueue.createOrQueue("SHIFT_CREATE", body, shiftsApi.create),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["shifts"] });
       queryClient.invalidateQueries({ queryKey: ["earnings"] });
