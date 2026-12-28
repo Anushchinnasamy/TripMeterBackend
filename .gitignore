@@ -9,3 +9,6 @@ target/
 HELP.md
 dump.rdb
 .env.local
+
+# Uploaded rider documents (local disk storage) - never commit real documents
+data/
