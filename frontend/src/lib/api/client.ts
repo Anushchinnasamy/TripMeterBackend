@@ -8,6 +8,8 @@ export class ApiRequestError extends Error {
   code: string;
   status: number;
   fieldErrors: ApiError["fieldErrors"];
+  /** True when a 401's token refresh failed transiently — session kept. */
+  transientSessionFailure?: boolean;
 
   constructor(apiError: ApiError, status: number) {
     super(apiError.message || apiError.code);
@@ -31,21 +33,58 @@ http.interceptors.request.use((config) => {
   return config;
 });
 
-let refreshPromise: Promise<string | null> | null = null;
+let refreshPromise: Promise<RefreshOutcome> | null = null;
 
-async function refreshAccessToken(): Promise<string | null> {
+interface RefreshOutcome {
+  token: string | null;
+  /** True only when the backend definitively rejected the refresh token. */
+  definiteFailure: boolean;
+}
+
+/** 401/403 from /auth/refresh means the session is really over. */
+export function isDefiniteAuthFailure(status: number | undefined): boolean {
+  return status === 401 || status === 403;
+}
+
+/**
+ * Network failures, rate limits and 5xx (including a sleeping free-tier
+ * backend answering 502/503 while it wakes) say nothing about whether the
+ * session is valid — they must never sign the user out.
+ */
+export function isTransientFailure(status: number | undefined): boolean {
+  return status === undefined || status === 429 || status >= 500;
+}
+
+const REFRESH_RETRY_DELAYS_MS = [1000, 3000, 6000];
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function refreshAccessToken(): Promise<RefreshOutcome> {
   const refreshToken = getRefreshToken();
-  if (!refreshToken) return null;
+  if (!refreshToken) return { token: null, definiteFailure: true };
 
-  try {
-    const response = await axios.post<TokenResponse>(`${API_BASE_URL}/auth/refresh`, {
-      refreshToken,
-    });
-    setTokens(response.data);
-    return response.data.accessToken;
-  } catch {
-    clearTokens();
-    return null;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await axios.post<TokenResponse>(`${API_BASE_URL}/auth/refresh`, {
+        refreshToken,
+      });
+      setTokens(response.data);
+      return { token: response.data.accessToken, definiteFailure: false };
+    } catch (error) {
+      const status = (error as AxiosError).response?.status;
+      if (isDefiniteAuthFailure(status)) {
+        clearTokens();
+        return { token: null, definiteFailure: true };
+      }
+      if (!isTransientFailure(status) || attempt >= REFRESH_RETRY_DELAYS_MS.length) {
+        // Keep the tokens: the session may still be perfectly valid once
+        // the backend is reachable again.
+        return { token: null, definiteFailure: false };
+      }
+      await sleep(REFRESH_RETRY_DELAYS_MS[attempt]);
+    }
   }
 }
 
@@ -67,17 +106,27 @@ http.interceptors.response.use(
       refreshPromise ??= refreshAccessToken().finally(() => {
         refreshPromise = null;
       });
-      const newToken = await refreshPromise;
+      const { token: newToken, definiteFailure } = await refreshPromise;
       if (newToken) {
         original.headers = { ...original.headers, Authorization: `Bearer ${newToken}` };
         return http.request(original);
       }
-      clearTokens();
-      window.dispatchEvent(new CustomEvent("tripmeter:unauthorized"));
+      if (definiteFailure) {
+        clearTokens();
+        window.dispatchEvent(new CustomEvent("tripmeter:unauthorized"));
+      }
+      // Transient refresh failure: keep the session and surface the
+      // original error; the next request retries the refresh. Flag it so
+      // callers don't mistake this 401 for a definite sign-out.
+      (error as AxiosError & { transientSessionFailure?: boolean }).transientSessionFailure = true;
     }
 
     if (error.response?.data && typeof error.response.data === "object" && "code" in error.response.data) {
-      throw new ApiRequestError(error.response.data, status ?? 0);
+      const apiError = new ApiRequestError(error.response.data, status ?? 0);
+      if ((error as AxiosError & { transientSessionFailure?: boolean }).transientSessionFailure) {
+        apiError.transientSessionFailure = true;
+      }
+      throw apiError;
     }
 
     throw error;

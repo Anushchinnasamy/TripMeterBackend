@@ -1,8 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { authApi } from "../api/auth";
+import { ApiRequestError, isDefiniteAuthFailure, isTransientFailure } from "../api/client";
 import { riderApi } from "../api/rider";
 import type { LoginRequest, RegisterRequest, RiderProfileResponse } from "../api/types";
-import { clearTokens, getRefreshToken, hasSession, setTokens } from "./tokenStorage";
+import {
+  clearCachedProfile,
+  clearTokens,
+  getCachedProfile,
+  getRefreshToken,
+  hasSession,
+  setCachedProfile,
+  setTokens,
+} from "./tokenStorage";
 
 interface AuthContextValue {
   profile: RiderProfileResponse | null;
@@ -15,24 +24,65 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+// A sleeping free-tier backend can take a while to wake; keep retrying the
+// profile load instead of treating a slow start as a sign-out.
+const PROFILE_RETRY_DELAYS_MS = [1000, 3000, 6000, 12000];
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function errorStatus(error: unknown): number | undefined {
+  // A 401 whose token refresh failed transiently (backend waking/down) is
+  // not a definite sign-out — the interceptor flags it as such.
+  if ((error as { transientSessionFailure?: boolean })?.transientSessionFailure) return undefined;
+  if (error instanceof ApiRequestError) return error.status;
+  return (error as { response?: { status?: number } })?.response?.status;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [profile, setProfile] = useState<RiderProfileResponse | null>(null);
-  const [status, setStatus] = useState<AuthContextValue["status"]>("loading");
+  // Restore a returning user immediately from the cached profile (only when
+  // a refresh token exists); the effect below revalidates in the background.
+  const [profile, setProfile] = useState<RiderProfileResponse | null>(() => getCachedProfile());
+  const [status, setStatus] = useState<AuthContextValue["status"]>(() =>
+    getCachedProfile() ? "authenticated" : hasSession() ? "loading" : "unauthenticated",
+  );
 
   const loadProfile = useCallback(async () => {
     if (!hasSession()) {
+      clearCachedProfile();
       setProfile(null);
       setStatus("unauthenticated");
       return;
     }
-    try {
-      const data = await riderApi.getProfile();
-      setProfile(data);
-      setStatus("authenticated");
-    } catch {
-      clearTokens();
-      setProfile(null);
-      setStatus("unauthenticated");
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const data = await riderApi.getProfile();
+        setCachedProfile(data);
+        setProfile(data);
+        setStatus("authenticated");
+        return;
+      } catch (error) {
+        const statusCode = errorStatus(error);
+        if (isDefiniteAuthFailure(statusCode)) {
+          // The session is really over (revoked/expired refresh token).
+          clearTokens();
+          setProfile(null);
+          setStatus("unauthenticated");
+          return;
+        }
+        if (!isTransientFailure(statusCode) || attempt >= PROFILE_RETRY_DELAYS_MS.length) {
+          // Backend unreachable/slow: keep the session. Stay authenticated
+          // on the cached profile if we have one; otherwise keep loading
+          // rather than bouncing the user to the login screen.
+          if (getCachedProfile()) {
+            setStatus("authenticated");
+          }
+          return;
+        }
+        await sleep(PROFILE_RETRY_DELAYS_MS[attempt]);
+        if (!hasSession()) return; // logged out while retrying
+      }
     }
   }, []);
 
@@ -42,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onUnauthorized = () => {
+      clearCachedProfile();
       setProfile(null);
       setStatus("unauthenticated");
     };
@@ -49,17 +100,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("tripmeter:unauthorized", onUnauthorized);
   }, []);
 
-  const login = useCallback(async (body: LoginRequest) => {
-    const tokens = await authApi.login(body);
-    setTokens(tokens);
-    await loadProfile();
-  }, [loadProfile]);
+  const login = useCallback(
+    async (body: LoginRequest) => {
+      const tokens = await authApi.login(body);
+      // Never let a previous account's cached profile show for this one.
+      clearCachedProfile();
+      setProfile(null);
+      setTokens(tokens);
+      await loadProfile();
+    },
+    [loadProfile],
+  );
 
-  const register = useCallback(async (body: RegisterRequest) => {
-    const tokens = await authApi.register(body);
-    setTokens(tokens);
-    await loadProfile();
-  }, [loadProfile]);
+  const register = useCallback(
+    async (body: RegisterRequest) => {
+      const tokens = await authApi.register(body);
+      clearCachedProfile();
+      setProfile(null);
+      setTokens(tokens);
+      await loadProfile();
+    },
+    [loadProfile],
+  );
 
   const logout = useCallback(async () => {
     const refreshToken = getRefreshToken();

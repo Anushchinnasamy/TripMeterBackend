@@ -1,5 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearTokens, getAccessToken, getRefreshToken, hasSession, setTokens } from "./tokenStorage";
+import {
+  clearCachedProfile,
+  clearTokens,
+  getAccessToken,
+  getCachedProfile,
+  getRefreshToken,
+  hasSession,
+  setCachedProfile,
+  setTokens,
+} from "./tokenStorage";
+import type { RiderProfileResponse } from "../api/types";
 
 describe("tokenStorage", () => {
   beforeEach(() => {
@@ -22,5 +32,24 @@ describe("tokenStorage", () => {
     clearTokens();
     expect(getAccessToken()).toBeNull();
     expect(hasSession()).toBe(false);
+  });
+
+  it("caches the profile only while a session exists and clears it on logout", () => {
+    const profile = { riderId: "r1", email: "a@example.com", displayName: "A" } as RiderProfileResponse;
+    setCachedProfile(profile);
+    // No refresh token: cache must not restore a signed-in state.
+    expect(getCachedProfile()).toBeNull();
+
+    setTokens({ accessToken: "access", refreshToken: "refresh", expiresInSeconds: 900 });
+    expect(getCachedProfile()).toEqual(profile);
+
+    clearTokens();
+    expect(getCachedProfile()).toBeNull();
+
+    setTokens({ accessToken: "access", refreshToken: "refresh", expiresInSeconds: 900 });
+    setCachedProfile(profile);
+    clearCachedProfile();
+    expect(getCachedProfile()).toBeNull();
+    expect(hasSession()).toBe(true);
   });
 });

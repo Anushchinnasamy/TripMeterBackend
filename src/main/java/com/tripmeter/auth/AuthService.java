@@ -14,17 +14,15 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@RequiredArgsConstructor
 public class AuthService {
 
-    private static final Duration REFRESH_TOKEN_TTL = Duration.ofDays(30);
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final RiderRepository riderRepository;
@@ -32,6 +30,25 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final RiderProvisioningService riderProvisioningService;
+    private final Duration refreshTokenTtl;
+
+    public AuthService(
+            RiderRepository riderRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            RiderProvisioningService riderProvisioningService,
+            @Value("${tripmeter.jwt.refresh-token-ttl-days:365}") long refreshTokenTtlDays) {
+        this.riderRepository = riderRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.riderProvisioningService = riderProvisioningService;
+        // Sliding session: every refresh rotates to a fresh token with a full
+        // TTL, so an active rider stays signed in until they explicitly log
+        // out (logout revokes the token server-side).
+        this.refreshTokenTtl = Duration.ofDays(refreshTokenTtlDays);
+    }
 
     @Transactional
     public TokenResponse register(RegisterRequest request) {
@@ -99,7 +116,7 @@ public class AuthService {
         refreshToken.setRiderId(riderId);
         refreshToken.setTokenHash(Hashing.sha256Hex(rawRefreshToken));
         refreshToken.setCreatedAt(Instant.now());
-        refreshToken.setExpiresAt(Instant.now().plus(REFRESH_TOKEN_TTL));
+        refreshToken.setExpiresAt(Instant.now().plus(refreshTokenTtl));
         refreshToken.setRotatedFrom(rotatedFrom);
         refreshTokenRepository.save(refreshToken);
 
