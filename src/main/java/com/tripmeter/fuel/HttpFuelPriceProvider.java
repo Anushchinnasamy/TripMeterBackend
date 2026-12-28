@@ -15,7 +15,7 @@ import org.springframework.web.client.RestClient;
  * project's own deployment plan (Render free tier, no paid API budget
  * committed yet) leaves that an open decision, so {@code tripmeter.fuel-price.provider-url}
  * is blank by default in every profile, same placeholder-until-configured
- * pattern as {@code tripmeter.r2.*} in Phase 5. Expects a minimal JSON
+ * pattern as {@code tripmeter.sms.*}. Expects a minimal JSON
  * contract - {@code {"pricePerLitre": 106.50}} - documented here rather than
  * against a real vendor's API, since none is chosen yet; adjust this class
  * (not its interface or caller) once a real provider is selected.

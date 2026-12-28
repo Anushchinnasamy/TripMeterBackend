@@ -1,6 +1,6 @@
 import { format } from "date-fns";
 import { motion } from "framer-motion";
-import type { PlatformResponse, ShiftResponse } from "@/lib/api/types";
+import type { ShiftResponse } from "@/lib/api/types";
 import { formatInr, formatKm } from "@/lib/format";
 
 function dayFraction(iso: string): number {
@@ -54,8 +54,4 @@ export function ShiftTimelineRow({
       </div>
     </button>
   );
-}
-
-export function platformNameFor(platforms: PlatformResponse[] | undefined, platformId: string): string {
-  return platforms?.find((p) => p.id === platformId)?.displayName ?? "Platform";
 }

@@ -37,7 +37,7 @@ export function ExpenseFormModal({ open, onClose }: { open: boolean; onClose: ()
     setError(null);
     setSubmitting(true);
     try {
-      await createExpense.mutateAsync({
+      const result = await createExpense.mutateAsync({
         vehicleId: vehicleId || null,
         category,
         amount: Number(amount),
@@ -46,7 +46,7 @@ export function ExpenseFormModal({ open, onClose }: { open: boolean; onClose: ()
         odometer: odometer ? Number(odometer) : null,
         clientUuid: newClientUuid(),
       });
-      push("Expense added");
+      push(result.queued ? "Saved offline — will sync when you reconnect" : "Expense added");
       onClose();
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : "Something went wrong. Please try again.");

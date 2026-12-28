@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Card, CardBody, CardLabel } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Select";
@@ -16,11 +16,8 @@ export function BenchmarksPage() {
   const platforms = usePlatforms();
   const [platformId, setPlatformId] = useState<string>("");
 
-  useEffect(() => {
-    if (!platformId && platforms.data && platforms.data.length > 0) setPlatformId(platforms.data[0].id);
-  }, [platforms.data, platformId]);
-
-  const benchmark = useCityBenchmark(platformId || undefined);
+  const effectivePlatformId = platformId || platforms.data?.[0]?.id || "";
+  const benchmark = useCityBenchmark(effectivePlatformId || undefined);
   const platformsFailed = platforms.isError || platforms.isPaused;
   const benchmarkFailed = benchmark.isError || benchmark.isPaused || platformsFailed;
 
@@ -40,7 +37,7 @@ export function BenchmarksPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-display text-3xl text-ivory">Benchmarks</h1>
         {(platforms.data ?? []).length > 1 && (
-          <Select value={platformId} onChange={(e) => setPlatformId(e.target.value)} className="w-48">
+          <Select value={effectivePlatformId} onChange={(e) => setPlatformId(e.target.value)} className="w-48">
             {(platforms.data ?? []).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.displayName}
@@ -50,10 +47,10 @@ export function BenchmarksPage() {
         )}
       </div>
 
-      {platforms.isLoading || benchmark.isLoading || (!!platformId && !benchmark.data && !benchmarkFailed) ? (
-        // The last clause covers the render right after platforms load but
-        // before the effect below has set platformId: useCityBenchmark is
-        // `enabled: !!platformId`, so a disabled query reports isLoading as
+      {platforms.isLoading || benchmark.isLoading || (!!effectivePlatformId && !benchmark.data && !benchmarkFailed) ? (
+        // The last clause covers the render right after platforms load:
+        // useCityBenchmark is `enabled: !!effectivePlatformId`, so a disabled
+        // query reports isLoading as
         // false (TanStack only flips it true once fetching actually starts)
         // even though data is still undefined — without this, that render
         // fell through every branch below into the one that force-unwraps

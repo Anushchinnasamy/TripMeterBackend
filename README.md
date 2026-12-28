@@ -1,6 +1,7 @@
-# Trip Meter Backend
+# Trip Meter
 
-Earnings-truth API for Indian gig-economy riders (Swiggy, Zomato, Blinkit,
+Full-stack earnings-truth app (Spring Boot backend + React/TypeScript
+frontend in [`frontend/`](frontend/README.md)) for Indian gig-economy riders (Swiggy, Zomato, Blinkit,
 Zepto, Rapido, Uber, Ola, and custom platforms). Platforms show gross
 payout; this service computes what a rider actually keeps after fuel or
 charging, maintenance, EMI, insurance, and connectivity - per day, per
@@ -12,6 +13,12 @@ The rider is the source of truth. They log raw shifts, fill-ups/charges,
 and expenses; the backend derives mileage, cost-per-km, net earnings, and
 growth from those entries. Nothing is scraped from platform apps, no GPS,
 no OCR, no ML - see [What this deliberately does not do](#what-this-deliberately-does-not-do).
+
+The frontend queues shift, fuel/charge and expense creates in a persistent
+offline queue when the network drops and replays them through
+`POST /api/v1/sync/batch` on reconnect (idempotent on each payload's
+`clientUuid`, so replays never duplicate). Pending/failed sync state is
+shown in the app shell.
 
 See [`PROGRESS.md`](PROGRESS.md) for the full phase-by-phase build log:
 what was built, real bugs found and fixed along the way, tests, and every
@@ -80,9 +87,16 @@ If `podman compose` isn't available on your Podman version, the standalone
 [`podman-compose`](https://github.com/containers/podman-compose) tool reads
 the same `compose.yaml` file identically.
 
-Listens on `:8080`. API docs at `/swagger-ui.html` (paste an access token
-into the "Authorize" button to try authenticated endpoints from the UI),
-health at `/actuator/health`.
+Listens on `:8080`. API docs at `/swagger-ui.html` in dev only (paste an
+access token into the "Authorize" button to try authenticated endpoints
+from the UI) - Swagger UI/OpenAPI are disabled in the `prod` profile.
+Health at `/actuator/health`.
+
+Frontend, in a second terminal:
+
+```bash
+cd frontend && npm ci && npm run dev   # http://localhost:5173, /api proxied to :8080
+```
 
 ### Seed realistic data
 
@@ -101,12 +115,15 @@ rider/vehicle mix. Standard library only - nothing to `pip install`.
 ```bash
 mvn test -Dtest='!*IntegrationTest'   # fast unit suite, no external services
 mvn verify                            # full suite, needs local Postgres/Redis (Testcontainers)
+cd frontend && npm test               # Vitest unit tests (offline queue, format, token storage)
+cd frontend && npm run lint && npm run build
 ```
 
-`.github/workflows/ci.yml` runs the full suite on every push/PR via
-GitHub-hosted runners' preinstalled Podman - not yet exercised by an actual
-run, since setting it up here didn't come with GitHub Actions access to
-test it against; the first real push is the first real check of it.
+`.github/workflows/ci.yml` runs two jobs on every push/PR: the backend
+suite via GitHub-hosted runners' preinstalled Podman, and the frontend
+`npm ci` + lint + test + build. The backend job's Podman/Testcontainers
+wiring has not yet been verified by an actual GitHub Actions run - the
+first real run is the first real check of it.
 
 Testcontainers talks to whatever's at `DOCKER_HOST` (or the default
 Docker-compatible socket) - Podman exposes a Docker-compatible API via
@@ -120,11 +137,23 @@ path, not a confirmed one, until it's actually run once.
 
 ### Deploy
 
-See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) - Render (container-based) +
-Neon Postgres, with documents on local disk (see that doc's ephemeral-disk
-caveat). The `Containerfile`, `.containerignore`, and `render.yaml` in this
-repo are ready for that but deliberately not yet executed; that doc
-explains why and exactly what's left.
+See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). The backend is deployed on
+Render (container-based) with Neon Postgres and Render Key Value Redis,
+and has been verified live (health check + signed document round-trip;
+see `PROGRESS.md`). The frontend is configured for Netlify
+(`netlify.toml`, pointing at the Render API); its live deployment is not
+verified from this repo. Documents are on local disk - see the
+ephemeral-disk caveat in the deployment doc: on Render's free tier they do
+not survive a restart/redeploy, and durable storage needs a paid
+persistent disk or an object-store decision.
+
+Two external integrations are provider-ready but unconfigured, pending a
+vendor decision: SMS for recovery-phone OTP (`SMS_PROVIDER_URL` /
+`SMS_API_KEY` / `SMS_SENDER_ID`; blank means prod OTP returns
+`NOT_CONFIGURED`) and fuel prices (`FUEL_PRICE_PROVIDER_URL` /
+`FUEL_PRICE_API_KEY`; blank means the suggested price falls back to its
+cache). See `HttpSmsSender` / `HttpFuelPriceProvider` for the exact
+request contracts a chosen vendor must match.
 
 ### Rotating the encryption key
 

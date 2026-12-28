@@ -75,7 +75,7 @@ tripmeter:
   # Blank means ResendEmailSender short-circuits to NOT_CONFIGURED and
   # DocumentReminderService still marks the window covered (logging it
   # instead) rather than emailing - the same placeholder-until-configured
-  # shape as tripmeter.r2.* and tripmeter.fuel-price.*.
+  # shape as tripmeter.sms.* and tripmeter.fuel-price.*.
   mail:
     api-key: ${MAIL_API_KEY:}
     from-address: ${MAIL_FROM_ADDRESS:Trip Meter <reminders@example.com>}
@@ -86,6 +86,15 @@ tripmeter:
   fuel-price:
     provider-url: ${FUEL_PRICE_PROVIDER_URL:}
     api-key: ${FUEL_PRICE_API_KEY:}
+  # Blank provider-url means HttpSmsSender short-circuits to NOT_CONFIGURED
+  # and prod phone OTP refuses honestly instead of pretending to send. Set
+  # SMS_PROVIDER_URL (and SMS_API_KEY / SMS_SENDER_ID if the provider needs
+  # them) to enable real OTP delivery; see HttpSmsSender for the request
+  # contract the endpoint must accept.
+  sms:
+    provider-url: ${SMS_PROVIDER_URL:}
+    api-key: ${SMS_API_KEY:}
+    sender-id: ${SMS_SENDER_ID:}
 
 resilience4j:
   circuitbreaker:
@@ -102,11 +111,20 @@ resilience4j:
         failure-rate-threshold: 50
         wait-duration-in-open-state: 30s
         permitted-number-of-calls-in-half-open-state: 3
+      smsSender:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3
   retry:
     instances:
       fuelPriceProvider:
         max-attempts: 2
         wait-duration: 200ms
       emailSender:
+        max-attempts: 2
+        wait-duration: 200ms
+      smsSender:
         max-attempts: 2
         wait-duration: 200ms
