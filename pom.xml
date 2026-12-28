@@ -176,7 +176,11 @@
             <dependency>
                 <groupId>org.testcontainers</groupId>
                 <artifactId>testcontainers-bom</artifactId>
-                <version>1.20.2</version>
+                <!-- 1.21.4+: docker-java defaults to API 1.44; older 1.x spoke
+                     API 1.32, which current Podman/Docker engines refuse
+                     (minimum supported API version is 1.40), breaking every
+                     Testcontainers integration test in CI. -->
+                <version>1.21.4</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
