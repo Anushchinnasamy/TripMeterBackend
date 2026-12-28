@@ -149,6 +149,13 @@ class VehicleIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<java.util.List> includeArchived = restTemplate.exchange(
                 "/api/v1/vehicles?includeArchived=true", HttpMethod.GET, new HttpEntity<>(headers), java.util.List.class);
         assertThat(includeArchived.getBody()).hasSize(1);
+
+        // ...and activating it un-archives and reactivates it.
+        ResponseEntity<Map> reactivated = restTemplate.exchange(
+                "/api/v1/vehicles/" + vehicleId + "/activate", HttpMethod.POST, new HttpEntity<>(headers), Map.class);
+        assertThat(reactivated.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(reactivated.getBody().get("archived")).isEqualTo(false);
+        assertThat(reactivated.getBody().get("active")).isEqualTo(true);
     }
 
     @Test

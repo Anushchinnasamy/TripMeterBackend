@@ -90,8 +90,12 @@ export function VehicleDetailPage() {
                     variant="secondary"
                     size="sm"
                     onClick={async () => {
-                      await archiveVehicle.mutateAsync(v.id);
-                      push("Vehicle archived");
+                      try {
+                        await archiveVehicle.mutateAsync(v.id);
+                        push("Vehicle archived");
+                      } catch {
+                        push("Could not archive vehicle. Please try again.");
+                      }
                     }}
                   >
                     Archive
@@ -100,8 +104,12 @@ export function VehicleDetailPage() {
                   <Button
                     size="sm"
                     onClick={async () => {
-                      await activateVehicle.mutateAsync(v.id);
-                      push("Vehicle activated");
+                      try {
+                        await activateVehicle.mutateAsync(v.id);
+                        push("Vehicle activated");
+                      } catch {
+                        push("Could not activate vehicle. Please try again.");
+                      }
                     }}
                   >
                     Activate

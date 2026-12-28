@@ -87,9 +87,9 @@ public class VehicleService implements VehicleQueryService {
     @Transactional
     public VehicleResponse activate(UUID riderId, UUID vehicleId) {
         Vehicle vehicle = findOwned(riderId, vehicleId);
-        if (vehicle.isArchived()) {
-            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Cannot activate an archived vehicle");
-        }
+        // Activating an archived vehicle brings it back: archive is a
+        // reversible hide, not a one-way door.
+        vehicle.setArchived(false);
 
         vehicleRepository.findByRiderId(riderId).stream()
                 .filter(v -> v.getType() == vehicle.getType() && v.isActive() && !v.getId().equals(vehicle.getId()))
