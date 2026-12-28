@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { authApi } from "../api/auth";
 import { ApiRequestError, isDefiniteAuthFailure, isTransientFailure } from "../api/client";
 import { riderApi } from "../api/rider";
+import { queryClient } from "../queryClient";
 import type { LoginRequest, RegisterRequest, RiderProfileResponse } from "../api/types";
 import {
   clearCachedProfile,
@@ -67,6 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (isDefiniteAuthFailure(statusCode)) {
           // The session is really over (revoked/expired refresh token).
           clearTokens();
+          queryClient.clear();
           setProfile(null);
           setStatus("unauthenticated");
           return;
@@ -93,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onUnauthorized = () => {
       clearCachedProfile();
+      queryClient.clear();
       setProfile(null);
       setStatus("unauthenticated");
     };
@@ -103,8 +106,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (body: LoginRequest) => {
       const tokens = await authApi.login(body);
-      // Never let a previous account's cached profile show for this one.
+      // Never let a previous account's cached profile or query data
+      // (dashboard, vehicles, shifts...) show for this one.
       clearCachedProfile();
+      queryClient.clear();
       setProfile(null);
       setTokens(tokens);
       await loadProfile();
@@ -116,6 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (body: RegisterRequest) => {
       const tokens = await authApi.register(body);
       clearCachedProfile();
+      queryClient.clear();
       setProfile(null);
       setTokens(tokens);
       await loadProfile();
@@ -133,6 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
     clearTokens();
+    queryClient.clear();
     setProfile(null);
     setStatus("unauthenticated");
   }, []);
