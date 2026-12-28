@@ -45,10 +45,17 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
+        // Production frontends are always allowed, in addition to whatever
+        // CORS_ALLOWED_ORIGINS adds (previews, local dev), so moving hosts
+        // can never lock the live app out of its own API.
+        java.util.LinkedHashSet<String> origins = new java.util.LinkedHashSet<>(List.of(
+                "https://tripmeter-one.vercel.app",
+                "https://tripmeterapp.netlify.app"));
+        Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim)
                 .filter(origin -> !origin.isBlank())
-                .toList());
+                .forEach(origins::add);
+        configuration.setAllowedOrigins(List.copyOf(origins));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Job-Token", "X-Request-Id"));
         configuration.setExposedHeaders(List.of("X-Request-Id", "Retry-After"));
